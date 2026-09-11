@@ -1,0 +1,2 @@
+import Link from "next/link";
+export default function NotFound() { return <section className="grid min-h-screen place-items-center bg-[#111] px-5 text-center text-white"><div><p className="eyebrow text-white/50">404</p><h1 className="display-text mt-5 text-5xl tracking-[-.06em] sm:text-7xl">This route isn’t on<br/>our map.</h1><p className="mt-6 text-zinc-400">Let’s get you back to where you need to be.</p><Link href="/" className="mt-8 inline-block bg-white px-5 py-3 text-sm font-semibold text-black">Back to Northline</Link></div></section>; }
