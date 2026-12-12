@@ -2,6 +2,7 @@
 
 import { after } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
+import { allowSubmission } from "@/lib/rate-limit";
 
 export type EnquiryState = {
   status: "idle" | "success" | "error";
@@ -17,6 +18,9 @@ export async function createEnquiry(
 ): Promise<EnquiryState> {
   const read = (key: string) => String(form.get(key) ?? "").trim();
   const errors: Record<string, string> = {};
+
+  // Honeypot: people never see this field, so only bots fill it.
+  if (read("company_url")) return { status: "success" };
 
   for (const [key, max] of Object.entries(limits)) {
     if (!read(key)) errors[key] = "This field is required.";
@@ -39,6 +43,13 @@ export async function createEnquiry(
     status: "error",
     message: "We couldn’t send your message. Please try again.",
   };
+
+  if (!(await allowSubmission("contact"))) {
+    return {
+      status: "error",
+      message: "Too many requests. Please wait 10 minutes or call us.",
+    };
+  }
 
   try {
     const { error } = await supabaseAdmin().from("enquiries").insert(enquiry);

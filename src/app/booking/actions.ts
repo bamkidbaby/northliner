@@ -2,6 +2,7 @@
 
 import { after } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
+import { allowSubmission } from "@/lib/rate-limit";
 
 export type BookingState = {
   status: "idle" | "success" | "error";
@@ -28,6 +29,9 @@ export async function createBooking(
 ): Promise<BookingState> {
   const read = (key: string) => String(form.get(key) ?? "").trim();
   const errors: Record<string, string> = {};
+
+  // Honeypot: people never see this field, so only bots fill it.
+  if (read("company_url")) return { status: "success" };
 
   for (const key of required) {
     if (!read(key)) errors[key] = "This field is required.";
@@ -82,6 +86,13 @@ export async function createBooking(
     status: "error",
     message: "We couldn’t send your request. Please try again.",
   };
+
+  if (!(await allowSubmission("booking"))) {
+    return {
+      status: "error",
+      message: "Too many requests. Please wait 10 minutes or call us.",
+    };
+  }
 
   try {
     const { error } = await supabaseAdmin().from("bookings").insert(booking);

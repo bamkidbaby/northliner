@@ -4,6 +4,7 @@ import { startTransition, useActionState, useEffect, useState } from "react";
 import { Send } from "lucide-react";
 import { createEnquiry, type EnquiryState } from "@/app/contact/actions";
 import { track } from "@/lib/analytics";
+import { SuccessCheck } from "@/components/ui/SuccessCheck";
 
 const initialState: EnquiryState = { status: "idle" };
 
@@ -39,7 +40,8 @@ function Form({ onReset }: { onReset: () => void }) {
   if (state.status === "success")
     return (
       <div role="status" className="border border-zinc-200 bg-white p-8">
-        <p className="text-2xl font-semibold tracking-[-.04em]">
+        <SuccessCheck />
+        <p className="mt-6 text-2xl font-semibold tracking-[-.04em]">
           Message received.
         </p>
         <p className="mt-3 text-zinc-600">
@@ -55,7 +57,13 @@ function Form({ onReset }: { onReset: () => void }) {
     );
 
   return (
-    <form className="bg-white p-6 sm:p-8" action={formAction} onSubmit={submit}>
+    <form className="bg-white p-6 sm:p-8" method="post" onSubmit={submit}>
+      <div aria-hidden="true" className="absolute -left-2499.75">
+        <label>
+          Leave this empty
+          <input name="company_url" tabIndex={-1} autoComplete="off" />
+        </label>
+      </div>
       <div className="grid gap-5 sm:grid-cols-2">
         <label className="text-sm font-medium">
           Full Name
