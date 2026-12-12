@@ -2,10 +2,15 @@
 
 import { useState } from "react";
 import { CheckCircle2 } from "lucide-react";
-import { fleet, services } from "@/lib/data";
+import type { Service, Vehicle } from "@/lib/data";
 
 const fieldClass = "mt-2 w-full border border-zinc-300 bg-white px-3 py-3 text-sm outline-none transition focus:border-black focus:ring-1 focus:ring-black";
-export function BookingForm() {
+type BookingFormProps = {
+  services: Pick<Service, "slug" | "title">[];
+  fleet: Pick<Vehicle, "slug" | "name">[];
+};
+
+export function BookingForm({ services, fleet }: BookingFormProps) {
   const [submitted, setSubmitted] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   function submit(event: React.FormEvent<HTMLFormElement>) { event.preventDefault(); const form = new FormData(event.currentTarget); const next: Record<string, string> = {}; ["pickup", "destination", "date", "time", "name", "phone", "email"].forEach((key) => { if (!String(form.get(key) ?? "").trim()) next[key] = "This field is required."; }); if (form.get("email") && !/^\S+@\S+\.\S+$/.test(String(form.get("email")))) next.email = "Enter a valid email address."; setErrors(next); if (Object.keys(next).length === 0) setSubmitted(true); }

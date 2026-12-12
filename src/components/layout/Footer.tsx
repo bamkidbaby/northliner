@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { contact, navigation } from "@/lib/data";
+import { navigation } from "@/lib/data";
+import { getContact } from "@/lib/queries";
 
-export function Footer() {
+export async function Footer() {
+  const contact = await getContact();
   return <footer className="bg-[#080808] text-white">
     <div className="mx-auto max-w-[1440px] px-5 pb-8 pt-16 sm:px-8 lg:px-12 lg:pt-20">
       <div className="grid gap-14 border-b border-white/15 pb-14 lg:grid-cols-[1.4fr_.8fr_.9fr]">

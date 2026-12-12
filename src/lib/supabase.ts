@@ -1,0 +1,21 @@
+import { createClient } from "@supabase/supabase-js";
+
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+
+if (!url || !key) {
+  throw new Error(
+    "Missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
+  );
+}
+
+/** Seconds before content is fetched again from Supabase. */
+const REVALIDATE_SECONDS = 60;
+
+export const supabase = createClient(url, key, {
+  auth: { persistSession: false, autoRefreshToken: false },
+  global: {
+    fetch: (input, init) =>
+      fetch(input, { ...init, next: { revalidate: REVALIDATE_SECONDS } }),
+  },
+});

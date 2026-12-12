@@ -8,9 +8,11 @@ import { FleetPreview } from "@/components/home/FleetPreview";
 import { Process } from "@/components/home/Process";
 import { Testimonials } from "@/components/home/Testimonials";
 import { FinalCTA } from "@/components/home/FinalCTA";
-import { locations } from "@/lib/data";
+import { getLocations } from "@/lib/queries";
 
-export default function Home() {
+export default async function Home() {
+  const locations = await getLocations();
+
   return (
     <>
       <Hero />
