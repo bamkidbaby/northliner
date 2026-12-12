@@ -1,8 +1,9 @@
 "use client";
 
-import { startTransition, useActionState, useState } from "react";
+import { startTransition, useActionState, useEffect, useState } from "react";
 import { Send } from "lucide-react";
 import { createEnquiry, type EnquiryState } from "@/app/contact/actions";
+import { track } from "@/lib/analytics";
 
 const initialState: EnquiryState = { status: "idle" };
 
@@ -16,6 +17,10 @@ function Form({ onReset }: { onReset: () => void }) {
     createEnquiry,
     initialState,
   );
+
+  useEffect(() => {
+    if (state.status === "success") track("enquiry-sent");
+  }, [state.status]);
 
   // Submitting this way stops React clearing the fields when validation fails.
   function submit(event: React.FormEvent<HTMLFormElement>) {
