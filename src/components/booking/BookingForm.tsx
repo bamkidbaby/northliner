@@ -71,7 +71,7 @@ function Form({
         className="border border-zinc-200 bg-white p-8 sm:p-12"
       >
         <CheckCircle2 size={36} strokeWidth={1.5} />
-        <h2 className="mt-6 text-3xl font-semibold tracking-[-.05em]">
+        <h2 className="mt-6 text-3xl font-semibold tracking-tighter">
           We’ve received your request.
         </h2>
         <p className="mt-3 max-w-md leading-7 text-zinc-600">
