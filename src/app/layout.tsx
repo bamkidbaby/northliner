@@ -4,6 +4,7 @@ import "./globals.css";
 import { Analytics } from "@/components/Analytics";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
+import { HideOnAdmin } from "@/components/layout/HideOnAdmin";
 import { ScrollToTop } from "@/components/ui/ScrollToTop";
 
 const geistSans = Geist({
@@ -39,11 +40,17 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-white">
-        <Navbar />
+        <HideOnAdmin>
+          <Navbar />
+        </HideOnAdmin>
         <main className="flex-1">{children}</main>
-        <Footer />
+        <HideOnAdmin>
+          <Footer />
+        </HideOnAdmin>
         <ScrollToTop />
-        <Analytics />
+        <HideOnAdmin>
+          <Analytics />
+        </HideOnAdmin>
       </body>
     </html>
   );
