@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 export default function AdminLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  return <div className="min-h-screen bg-white">{children}</div>;
+  return <div className="page-shell py-10">{children}</div>;
 }
