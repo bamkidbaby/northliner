@@ -15,7 +15,7 @@ type Section = {
 };
 
 const order: Field = { name: "sort_order", label: "Display order", type: "number", min: 0, max: 9999 };
-const image: Field = { name: "image", label: "Image URL (images.unsplash.com)", type: "image" };
+const image: Field = { name: "image", label: "Photo", type: "image" };
 const description: Field = { name: "description", label: "Description", type: "textarea" };
 
 export const SECTIONS: Record<string, Section> = {

@@ -31,8 +31,12 @@ export async function saveItem(
       row[field.name] = value.split("\n").map((v) => v.trim()).filter(Boolean);
     } else {
       // next/image rejects hosts that next.config.ts doesn't list.
-      if (field.type === "image" && !value.startsWith("https://images.unsplash.com/"))
-        return { error: "Use an https://images.unsplash.com/ image address." };
+      const allowed = [
+        "https://images.unsplash.com/",
+        `${process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "")}/storage/v1/object/public/media/`,
+      ];
+      if (field.type === "image" && !allowed.some((start) => value.startsWith(start)))
+        return { error: "Upload a photo, or use an https://images.unsplash.com/ address." };
       row[field.name] = value;
     }
   }
