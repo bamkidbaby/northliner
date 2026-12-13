@@ -1,6 +1,13 @@
 import Link from "next/link";
-import { ExternalLink, LogOut } from "lucide-react";
+import { Briefcase, CalendarCheck, Car, ExternalLink, LogOut, Quote } from "lucide-react";
 import { signOut } from "@/app/admin/actions";
+
+const links = [
+  { href: "/admin", label: "Bookings", Icon: CalendarCheck },
+  { href: "/admin/content/fleet", label: "Fleet", Icon: Car },
+  { href: "/admin/content/services", label: "Services", Icon: Briefcase },
+  { href: "/admin/content/testimonials", label: "Testimonials", Icon: Quote },
+];
 
 export function AdminHeader({ email }: { email?: string }) {
   return (
@@ -19,6 +26,13 @@ export function AdminHeader({ email }: { email?: string }) {
           </form>
         </div>
       </div>
+      <nav aria-label="Admin sections" className="page-shell flex gap-6 overflow-x-auto border-t border-white/15 py-3 text-sm">
+        {links.map(({ href, label, Icon }) => (
+          <Link key={href} href={href} className="flex shrink-0 items-center gap-2 hover:underline">
+            <Icon size={16} aria-hidden /> {label}
+          </Link>
+        ))}
+      </nav>
     </header>
   );
 }
