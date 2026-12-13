@@ -1,2 +1,55 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-export default function NotFound() { return <section className="grid min-h-screen place-items-center bg-[#111] px-5 text-center text-white"><div><p className="eyebrow text-white/50">404</p><h1 className="display-text mt-5 text-5xl tracking-[-.06em] sm:text-7xl">This route isn’t on<br/>our map.</h1><p className="mt-6 text-zinc-400">Let’s get you back to where you need to be.</p><Link href="/" className="mt-8 inline-block bg-white px-5 py-3 text-sm font-semibold text-black">Back to Northline</Link></div></section>; }
+import {
+  StateScreen,
+  stateBtnPrimary,
+  stateBtnSecondary,
+} from "@/components/ui/StateScreen";
+
+export const metadata: Metadata = {
+  title: "Page not found",
+  robots: { index: false },
+};
+
+const links = [
+  { href: "/services", label: "Services" },
+  { href: "/fleet", label: "Fleet" },
+  { href: "/corporate", label: "Corporate" },
+  { href: "/contact", label: "Contact" },
+];
+
+export default function NotFound() {
+  return (
+    <StateScreen
+      variant="lost"
+      status="Off route"
+      title="This destination doesn’t exist."
+      actions={
+        <>
+          <Link href="/booking" className={stateBtnPrimary}>
+            Book a journey
+          </Link>
+          <Link href="/" className={stateBtnSecondary}>
+            Back to home
+          </Link>
+        </>
+      }
+      footer={
+        <nav aria-label="Popular pages" className="flex flex-wrap gap-x-6 gap-y-2">
+          {links.map((l) => (
+            <Link
+              key={l.href}
+              href={l.href}
+              className="underline-offset-4 transition hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              {l.label}
+            </Link>
+          ))}
+        </nav>
+      }
+    >
+      The link may be out of date, or the page has moved. Pick your journey back
+      up from here.
+    </StateScreen>
+  );
+}
