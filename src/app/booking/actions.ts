@@ -1,6 +1,7 @@
 "use server";
 
 import { after } from "next/server";
+import { getContact, getFleet } from "@/lib/queries";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { allowSubmission } from "@/lib/rate-limit";
 
@@ -8,6 +9,7 @@ export type BookingState = {
   status: "idle" | "success" | "error";
   message?: string;
   errors?: Record<string, string>;
+  whatsappUrl?: string;
 };
 
 const required = [
@@ -68,6 +70,21 @@ export async function createBooking(
 
   if (Object.keys(errors).length > 0) return { status: "error", errors };
 
+  // The browser limits this too, but requests can be edited.
+  try {
+    const selected = (await getFleet()).find((v) => v.name === read("vehicle"));
+    if (selected && passengers > selected.passengers) {
+      return {
+        status: "error",
+        errors: {
+          passengers: `This vehicle seats up to ${selected.passengers}.`,
+        },
+      };
+    }
+  } catch (error) {
+    console.error("Capacity check skipped:", error);
+  }
+
   const booking = {
     journey_type: read("type"),
     vehicle: read("vehicle"),
@@ -108,7 +125,37 @@ export async function createBooking(
   // Runs after the response. The booking is already saved if this fails.
   after(() => notifyTeam(booking));
 
-  return { status: "success" };
+  return { status: "success", whatsappUrl: await whatsappLink(booking) };
+}
+
+async function whatsappLink(booking: {
+  pickup: string;
+  destination: string;
+  travel_date: string;
+  travel_time: string;
+  passengers: number;
+  vehicle: string;
+  journey_type: string;
+  name: string;
+}) {
+  try {
+    const contact = await getContact();
+    const number = contact.phoneHref.replace(/\D/g, "");
+    const text = [
+      `Hello Northline, this is ${booking.name}. I just sent a booking request.`,
+      `Journey: ${booking.journey_type}`,
+      `From: ${booking.pickup}`,
+      `To: ${booking.destination}`,
+      `When: ${booking.travel_date} at ${booking.travel_time}`,
+      `Passengers: ${booking.passengers}`,
+      `Vehicle: ${booking.vehicle}`,
+    ].join("\n");
+    return `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
+  } catch (error) {
+    // The booking is saved, so just leave out the button.
+    console.error("WhatsApp link failed:", error);
+    return undefined;
+  }
 }
 
 async function notifyTeam(booking: Record<string, string | number | null>) {
