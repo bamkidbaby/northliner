@@ -25,6 +25,102 @@ const required = [
   "email",
 ];
 
+// A rough box around Nigeria. It is a sanity check, not a border.
+const BOUNDS = { latMin: 4, latMax: 14, lngMin: 2.6, lngMax: 14.8 };
+
+type Point = { lat: number; lng: number; placeId: string | null };
+
+type BookingInsert = {
+  journey_type: string;
+  vehicle: string;
+  pickup: string;
+  destination: string;
+  travel_date: string;
+  travel_time: string;
+  passengers: number;
+  name: string;
+  phone: string;
+  email: string;
+  notes: string | null;
+  pickup_lat?: number;
+  pickup_lng?: number;
+  pickup_place_id?: string;
+  destination_lat?: number;
+  destination_lng?: number;
+  destination_place_id?: string;
+};
+
+/**
+ * Reads the optional map point for "pickup" or "destination".
+ * No point (or an unusable one) is fine: the typed address still works.
+ * A point outside Nigeria is reported so the customer can fix it.
+ */
+function readPoint(
+  form: FormData,
+  prefix: "pickup" | "destination",
+): { point: Point | null; error?: string } {
+  const read = (suffix: string) =>
+    String(form.get(`${prefix}_${suffix}`) ?? "").trim();
+  const latText = read("lat");
+  const lngText = read("lng");
+  if (!latText || !lngText) return { point: null };
+
+  const lat = Number(latText);
+  const lng = Number(lngText);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return { point: null };
+
+  if (
+    lat < BOUNDS.latMin ||
+    lat > BOUNDS.latMax ||
+    lng < BOUNDS.lngMin ||
+    lng > BOUNDS.lngMax
+  )
+    return {
+      point: null,
+      error: "That pin is outside Nigeria. Move it or type the address.",
+    };
+
+  const placeId = read("place_id");
+  return {
+    point: {
+      lat: Math.round(lat * 1e6) / 1e6,
+      lng: Math.round(lng * 1e6) / 1e6,
+      placeId: placeId && placeId.length <= 200 ? placeId : null,
+    },
+  };
+}
+
+function pickupColumns(
+  point: Point | null,
+): Pick<BookingInsert, "pickup_lat" | "pickup_lng" | "pickup_place_id"> {
+  if (!point) return {};
+  return {
+    pickup_lat: point.lat,
+    pickup_lng: point.lng,
+    ...(point.placeId ? { pickup_place_id: point.placeId } : {}),
+  };
+}
+
+function destinationColumns(
+  point: Point | null,
+): Pick<
+  BookingInsert,
+  "destination_lat" | "destination_lng" | "destination_place_id"
+> {
+  if (!point) return {};
+  return {
+    destination_lat: point.lat,
+    destination_lng: point.lng,
+    ...(point.placeId ? { destination_place_id: point.placeId } : {}),
+  };
+}
+
+/** A link that opens the point in Google Maps. No API or key involved. */
+function mapUrl(lat?: number, lng?: number) {
+  if (typeof lat !== "number" || typeof lng !== "number") return undefined;
+  return `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+}
+
 export async function createBooking(
   _previous: BookingState,
   form: FormData,
@@ -68,6 +164,12 @@ export async function createBooking(
   if (!Number.isInteger(passengers) || passengers < 1 || passengers > 14)
     errors.passengers = "Choose 1 to 14 passengers.";
 
+  const pickupPoint = readPoint(form, "pickup");
+  const destinationPoint = readPoint(form, "destination");
+  if (pickupPoint.error && !errors.pickup) errors.pickup = pickupPoint.error;
+  if (destinationPoint.error && !errors.destination)
+    errors.destination = destinationPoint.error;
+
   if (Object.keys(errors).length > 0) return { status: "error", errors };
 
   // The browser limits this too, but requests can be edited.
@@ -85,7 +187,7 @@ export async function createBooking(
     console.error("Capacity check skipped:", error);
   }
 
-  const booking = {
+  const booking: BookingInsert = {
     journey_type: read("type"),
     vehicle: read("vehicle"),
     pickup: read("pickup"),
@@ -97,6 +199,10 @@ export async function createBooking(
     phone: read("phone"),
     email,
     notes: read("notes") || null,
+    // Only present when the customer chose a point on the map or used
+    // their current location.
+    ...pickupColumns(pickupPoint.point),
+    ...destinationColumns(destinationPoint.point),
   };
 
   const failed: BookingState = {
@@ -128,24 +234,22 @@ export async function createBooking(
   return { status: "success", whatsappUrl: await whatsappLink(booking) };
 }
 
-async function whatsappLink(booking: {
-  pickup: string;
-  destination: string;
-  travel_date: string;
-  travel_time: string;
-  passengers: number;
-  vehicle: string;
-  journey_type: string;
-  name: string;
-}) {
+async function whatsappLink(booking: BookingInsert) {
   try {
     const contact = await getContact();
     const number = contact.phoneHref.replace(/\D/g, "");
+    const pickupPin = mapUrl(booking.pickup_lat, booking.pickup_lng);
+    const destinationPin = mapUrl(
+      booking.destination_lat,
+      booking.destination_lng,
+    );
     const text = [
       `Hello Northline, this is ${booking.name}. I just sent a booking request.`,
       `Journey: ${booking.journey_type}`,
       `From: ${booking.pickup}`,
+      ...(pickupPin ? [`Pickup pin: ${pickupPin}`] : []),
       `To: ${booking.destination}`,
+      ...(destinationPin ? [`Destination pin: ${destinationPin}`] : []),
       `When: ${booking.travel_date} at ${booking.travel_time}`,
       `Passengers: ${booking.passengers}`,
       `Vehicle: ${booking.vehicle}`,
@@ -158,7 +262,7 @@ async function whatsappLink(booking: {
   }
 }
 
-async function notifyTeam(booking: Record<string, string | number | null>) {
+async function notifyTeam(booking: BookingInsert) {
   const apiKey = process.env.RESEND_API_KEY;
   const to = process.env.BOOKINGS_NOTIFY_EMAIL;
   const from =
@@ -170,6 +274,26 @@ async function notifyTeam(booking: Record<string, string | number | null>) {
     );
     return;
   }
+
+  // Coordinates are shown as map links instead of raw numbers.
+  const hidden = new Set([
+    "pickup_lat",
+    "pickup_lng",
+    "pickup_place_id",
+    "destination_lat",
+    "destination_lng",
+    "destination_place_id",
+  ]);
+  const lines = Object.entries(booking)
+    .filter(([key]) => !hidden.has(key))
+    .map(([key, value]) => `${key.replace(/_/g, " ")}: ${value ?? "-"}`);
+  const pickupPin = mapUrl(booking.pickup_lat, booking.pickup_lng);
+  const destinationPin = mapUrl(
+    booking.destination_lat,
+    booking.destination_lng,
+  );
+  if (pickupPin) lines.push(`pickup map: ${pickupPin}`);
+  if (destinationPin) lines.push(`destination map: ${destinationPin}`);
 
   try {
     const response = await fetch("https://api.resend.com/emails", {
@@ -183,9 +307,7 @@ async function notifyTeam(booking: Record<string, string | number | null>) {
         to: [to],
         reply_to: booking.email,
         subject: `New booking request: ${booking.travel_date} ${booking.travel_time}`,
-        text: Object.entries(booking)
-          .map(([key, value]) => `${key.replace("_", " ")}: ${value ?? "-"}`)
-          .join("\n"),
+        text: lines.join("\n"),
       }),
     });
     if (!response.ok)

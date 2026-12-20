@@ -13,6 +13,7 @@ import type { Service, Vehicle } from "@/lib/data";
 import { createBooking, type BookingState } from "@/app/booking/actions";
 import { track } from "@/lib/analytics";
 import { SuccessCheck } from "@/components/ui/SuccessCheck";
+import { LocationField } from "@/components/booking/LocationField";
 
 const fieldClass =
   "mt-2 w-full border border-zinc-300 bg-white px-3 py-3 text-sm outline-none transition focus:border-black focus:ring-1 focus:ring-black";
@@ -175,26 +176,25 @@ function Form({
           ))}
         </select>
       </label>
-      <label className="text-sm font-medium">
-        Pickup Location
-        <input
-          name="pickup"
-          defaultValue={prefill.pickup}
-          className={fieldClass}
-          placeholder="e.g. Victoria Island, Lagos"
-        />
-        {error("pickup")}
-      </label>
-      <label className="text-sm font-medium">
-        Destination
-        <input
-          name="destination"
-          defaultValue={prefill.destination}
-          className={fieldClass}
-          placeholder="Where are you going?"
-        />
-        {error("destination")}
-      </label>
+      <LocationField
+        name="pickup"
+        label="Pickup Location"
+        placeholder="e.g. Victoria Island, Lagos"
+        defaultValue={prefill.pickup}
+        error={errors.pickup}
+        inputClassName={fieldClass}
+        allowCurrentLocation
+        onInteract={start}
+      />
+      <LocationField
+        name="destination"
+        label="Destination"
+        placeholder="Where are you going?"
+        defaultValue={prefill.destination}
+        error={errors.destination}
+        inputClassName={fieldClass}
+        onInteract={start}
+      />
       <label className="text-sm font-medium">
         Date
         <input
