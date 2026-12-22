@@ -7,6 +7,7 @@ import { Footer } from "@/components/layout/Footer";
 import { HideOnAdmin } from "@/components/layout/HideOnAdmin";
 import { ScrollToTop } from "@/components/ui/ScrollToTop";
 import { SITE, SITE_URL } from "@/lib/site";
+import { getCurrentUser, getRole, homePathFor } from "@/lib/auth/roles";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -86,11 +87,19 @@ const localBusinessJsonLd = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const user = await getCurrentUser();
+  let account: { label: string; href: string } | undefined;
+  if (user) {
+    const role = await getRole(user.id);
+    const label = { admin: "Dashboard", driver: "My trips", client: "My account" }[role];
+    account = { label, href: homePathFor(role) };
+  }
+
   return (
     <html
       lang="en"
@@ -106,7 +115,7 @@ export default function RootLayout({
           }}
         />
         <HideOnAdmin>
-          <Navbar />
+          <Navbar account={account} />
         </HideOnAdmin>
         <main className="flex-1">{children}</main>
         <HideOnAdmin>
