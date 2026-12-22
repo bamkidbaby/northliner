@@ -4,6 +4,7 @@ import { after } from "next/server";
 import { getContact, getFleet } from "@/lib/queries";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { allowSubmission } from "@/lib/rate-limit";
+import { inNigeria } from "@/lib/map-input";
 
 export type BookingState = {
   status: "idle" | "success" | "error";
@@ -25,10 +26,12 @@ const required = [
   "email",
 ];
 
-// A rough box around Nigeria. It is a sanity check, not a border.
-const BOUNDS = { latMin: 4, latMax: 14, lngMin: 2.6, lngMax: 14.8 };
-
-type Point = { lat: number; lng: number; placeId: string | null };
+type Point = {
+  lat: number;
+  lng: number;
+  placeId: string | null;
+  fullAddress: string | null;
+};
 
 type BookingInsert = {
   journey_type: string;
@@ -45,10 +48,24 @@ type BookingInsert = {
   pickup_lat?: number;
   pickup_lng?: number;
   pickup_place_id?: string;
+  pickup_full_address?: string;
   destination_lat?: number;
   destination_lng?: number;
   destination_place_id?: string;
+  destination_full_address?: string;
 };
+
+// The optional map details, kept apart so they can be dropped if needed.
+const LOCATION_KEYS = [
+  "pickup_lat",
+  "pickup_lng",
+  "pickup_place_id",
+  "pickup_full_address",
+  "destination_lat",
+  "destination_lng",
+  "destination_place_id",
+  "destination_full_address",
+] as const;
 
 /**
  * Reads the optional map point for "pickup" or "destination".
@@ -69,35 +86,37 @@ function readPoint(
   const lng = Number(lngText);
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return { point: null };
 
-  if (
-    lat < BOUNDS.latMin ||
-    lat > BOUNDS.latMax ||
-    lng < BOUNDS.lngMin ||
-    lng > BOUNDS.lngMax
-  )
+  if (!inNigeria(lat, lng))
     return {
       point: null,
       error: "That pin is outside Nigeria. Move it or type the address.",
     };
 
   const placeId = read("place_id");
+  const fullAddress = read("full_address");
   return {
     point: {
       lat: Math.round(lat * 1e6) / 1e6,
       lng: Math.round(lng * 1e6) / 1e6,
       placeId: placeId && placeId.length <= 200 ? placeId : null,
+      fullAddress:
+        fullAddress && fullAddress.length <= 500 ? fullAddress : null,
     },
   };
 }
 
 function pickupColumns(
   point: Point | null,
-): Pick<BookingInsert, "pickup_lat" | "pickup_lng" | "pickup_place_id"> {
+): Pick<
+  BookingInsert,
+  "pickup_lat" | "pickup_lng" | "pickup_place_id" | "pickup_full_address"
+> {
   if (!point) return {};
   return {
     pickup_lat: point.lat,
     pickup_lng: point.lng,
     ...(point.placeId ? { pickup_place_id: point.placeId } : {}),
+    ...(point.fullAddress ? { pickup_full_address: point.fullAddress } : {}),
   };
 }
 
@@ -105,14 +124,29 @@ function destinationColumns(
   point: Point | null,
 ): Pick<
   BookingInsert,
-  "destination_lat" | "destination_lng" | "destination_place_id"
+  | "destination_lat"
+  | "destination_lng"
+  | "destination_place_id"
+  | "destination_full_address"
 > {
   if (!point) return {};
   return {
     destination_lat: point.lat,
     destination_lng: point.lng,
     ...(point.placeId ? { destination_place_id: point.placeId } : {}),
+    ...(point.fullAddress
+      ? { destination_full_address: point.fullAddress }
+      : {}),
   };
+}
+
+const hasLocation = (booking: BookingInsert) =>
+  LOCATION_KEYS.some((key) => booking[key] !== undefined);
+
+function withoutLocation(booking: BookingInsert): BookingInsert {
+  const copy = { ...booking };
+  for (const key of LOCATION_KEYS) delete copy[key];
+  return copy;
 }
 
 /** A link that opens the point in Google Maps. No API or key involved. */
@@ -199,8 +233,8 @@ export async function createBooking(
     phone: read("phone"),
     email,
     notes: read("notes") || null,
-    // Only present when the customer chose a point on the map or used
-    // their current location.
+    // Only present when the customer chose a point on the map, used their
+    // current location, picked a suggestion or pasted a Google Maps link.
     ...pickupColumns(pickupPoint.point),
     ...destinationColumns(destinationPoint.point),
   };
@@ -218,7 +252,20 @@ export async function createBooking(
   }
 
   try {
-    const { error } = await supabaseAdmin().from("bookings").insert(booking);
+    const db = supabaseAdmin();
+    let { error } = await db.from("bookings").insert(booking);
+
+    // A request should never be lost because the optional map details
+    // couldn't be saved (for example a migration that hasn't been run yet).
+    // Save the booking without them; the team email still carries the map link.
+    if (error && hasLocation(booking)) {
+      console.error(
+        "Booking insert with location details failed, retrying without them:",
+        error.message,
+      );
+      ({ error } = await db.from("bookings").insert(withoutLocation(booking)));
+    }
+
     if (error) {
       console.error("Booking insert failed:", error.message);
       return failed;
@@ -275,7 +322,8 @@ async function notifyTeam(booking: BookingInsert) {
     return;
   }
 
-  // Coordinates are shown as map links instead of raw numbers.
+  // Raw coordinates and place ids are shown as map links instead. The full
+  // addresses stay in the email, since this goes to the team, not the customer.
   const hidden = new Set([
     "pickup_lat",
     "pickup_lng",
