@@ -35,6 +35,12 @@ export async function Footer() {
               >
                 Book a Journey
               </Link>
+              <Link
+                href="/login"
+                className="text-sm text-zinc-300 hover:text-white"
+              >
+                Sign in
+              </Link>
             </div>
           </div>
           <div>

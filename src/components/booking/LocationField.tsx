@@ -2,7 +2,9 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useId, useState } from "react";
-import { Crosshair, MapPin } from "lucide-react";
+import { createPortal } from "react-dom";
+import { Crosshair, Map as MapIcon } from "lucide-react";
+import { inNigeria, parseMapInput, type MapInput } from "@/lib/map-input";
 import type { PickedPoint } from "./MapPicker";
 
 // The map code (Leaflet) only downloads when someone opens the map.
@@ -24,19 +26,43 @@ const TILE_KEY = process.env.NEXT_PUBLIC_GEOAPIFY_KEY ?? "";
 
 type Suggestion = {
   label: string;
+  fullLabel: string;
   lat: number;
   lng: number;
   placeId: string | null;
 };
-type Point = { lat: number; lng: number; placeId: string | null };
+
+/**
+ * A chosen position. The field shows a short address to the customer, while
+ * `fullAddress` (with postcode, country and so on) is saved with the booking
+ * for the team and the driver.
+ */
+export type LocationPoint = {
+  lat: number;
+  lng: number;
+  placeId: string | null;
+  fullAddress: string | null;
+};
 
 type LocationFieldProps = {
-  name: "pickup" | "destination";
+  /**
+   * Form field name. The hidden fields are named `${name}_lat`, `${name}_lng`,
+   * `${name}_place_id` and `${name}_full_address`.
+   */
+  name: string;
+  /** Visible label ("field" variant) or accessible name ("compact" variant). */
   label: string;
   placeholder: string;
   defaultValue?: string;
+  /** A pin to start with, e.g. one chosen on the home page. */
+  defaultPoint?: LocationPoint;
   error?: string;
   inputClassName: string;
+  /**
+   * "field": label above, text links below (booking form).
+   * "compact": no visible label, icon buttons beside the input (home bar).
+   */
+  variant?: "field" | "compact";
   /** Show the "Use my current location" button (pickup only). */
   allowCurrentLocation?: boolean;
   onInteract?: () => void;
@@ -44,22 +70,49 @@ type LocationFieldProps = {
 
 const linkButton =
   "inline-flex items-center gap-1.5 text-xs font-medium text-zinc-700 underline-offset-4 transition-colors hover:text-black hover:underline disabled:opacity-60";
+const iconButton =
+  "grid size-8 shrink-0 place-items-center text-zinc-500 transition-colors hover:text-black disabled:opacity-60";
+
+/** Short address plus full address for a position, or empty if none found. */
+async function lookUpAddress(lat: number, lng: number) {
+  try {
+    const response = await fetch(`/api/places?lat=${lat}&lng=${lng}`);
+    if (response.ok) {
+      const first = (await response.json()).results?.[0];
+      if (first?.label) {
+        return {
+          label: first.label as string,
+          fullLabel: (first.fullLabel as string) || null,
+          placeId: (first.placeId as string) ?? null,
+        };
+      }
+    }
+  } catch {
+    // Callers fall back to the coordinates.
+  }
+  return null;
+}
 
 export function LocationField({
   name,
   label,
   placeholder,
   defaultValue,
+  defaultPoint,
   error,
   inputClassName,
+  variant = "field",
   allowCurrentLocation = false,
   onInteract,
 }: LocationFieldProps) {
   const id = useId();
   const listId = `${id}-list`;
+  const compact = variant === "compact";
 
   const [text, setText] = useState(defaultValue ?? "");
-  const [point, setPoint] = useState<Point | null>(null);
+  const [point, setPoint] = useState<LocationPoint | null>(
+    defaultPoint ?? null,
+  );
   const [searching, setSearching] = useState(false);
   // Turned off for the session if the server says search isn't set up.
   const [searchOk, setSearchOk] = useState(true);
@@ -113,6 +166,7 @@ export function LocationField({
       lat: suggestion.lat,
       lng: suggestion.lng,
       placeId: suggestion.placeId,
+      fullAddress: suggestion.fullLabel || null,
     });
     setOpen(false);
     setNote("");
@@ -135,7 +189,7 @@ export function LocationField({
     }
   }
 
-  function useCurrentLocation() {
+  function locateMe() {
     onInteract?.();
     setNote("");
     if (!("geolocation" in navigator)) {
@@ -149,32 +203,34 @@ export function LocationField({
       async ({ coords }) => {
         const lat = coords.latitude;
         const lng = coords.longitude;
-
-        // Turn the position into a street address. The server route handles
-        // this with or without a Geoapify key.
-        let address = "";
-        let placeId: string | null = null;
-        try {
-          const response = await fetch(`/api/places?lat=${lat}&lng=${lng}`);
-          if (response.ok) {
-            const first = (await response.json()).results?.[0];
-            if (first?.label) {
-              address = first.label;
-              placeId = first.placeId ?? null;
-            }
-          }
-        } catch {
-          // Falls back to the coordinates below.
-        }
+        const found = await lookUpAddress(lat, lng);
 
         setSearching(false);
-        setText(address || `${lat.toFixed(5)}, ${lng.toFixed(5)}`);
-        setPoint({ lat, lng, placeId });
-        setNote(
-          address
-            ? "Location found. You can edit the address; if you change it, we’ll use your text instead of the exact pin."
-            : "We couldn’t look up the street name, so your coordinates are shown. You can type an address instead.",
-        );
+        setText(found?.label || `${lat.toFixed(5)}, ${lng.toFixed(5)}`);
+        setPoint({
+          lat,
+          lng,
+          placeId: found?.placeId ?? null,
+          fullAddress: found?.fullLabel ?? null,
+        });
+
+        // Desktop browsers often locate by Wi-Fi or network only, which can be
+        // hundreds of metres out. Say so and point to the map.
+        if (coords.accuracy > 200) {
+          setNote(
+            `Location found, but your device is only accurate to about ${Math.round(
+              coords.accuracy,
+            )} m. Use the map to adjust the pin.`,
+          );
+        } else if (found) {
+          setNote(
+            "Location found. You can edit the address; if you change it, we’ll use your text instead of the exact pin.",
+          );
+        } else {
+          setNote(
+            "We couldn’t look up the street name, so your coordinates are shown. You can type an address instead.",
+          );
+        }
         setLocating(false);
       },
       (failure) => {
@@ -189,19 +245,139 @@ export function LocationField({
     );
   }
 
+  /** A Google Maps link or coordinates pasted into the field. */
+  async function applyPasted(parsed: MapInput) {
+    onInteract?.();
+    setNote("Reading your location…");
+
+    let found: { lat: number; lng: number; name?: string } | null = null;
+    if (parsed.kind === "point") {
+      found = parsed;
+    } else {
+      try {
+        const response = await fetch(
+          `/api/places?link=${encodeURIComponent(parsed.url)}`,
+        );
+        const first = response.ok ? (await response.json()).results?.[0] : null;
+        if (first) {
+          found = {
+            lat: first.lat,
+            lng: first.lng,
+            name: first.label || undefined,
+          };
+        }
+      } catch {
+        // Handled below.
+      }
+    }
+
+    if (!found) {
+      setNote(
+        "We couldn’t read that link. Copy the full link from your browser’s address bar, or type the address.",
+      );
+      return;
+    }
+    if (!inNigeria(found.lat, found.lng)) {
+      setNote(
+        "That location is outside Nigeria. Check the link and try again.",
+      );
+      return;
+    }
+
+    const address = await lookUpAddress(found.lat, found.lng);
+    const name = found.name;
+    // Keep the place name from the link (for example a hotel) in front of the
+    // street address, unless the address already contains it.
+    const withName = (value: string) =>
+      name && !value.toLowerCase().includes(name.toLowerCase())
+        ? `${name}, ${value}`
+        : value;
+
+    setSearching(false);
+    setText(
+      address
+        ? withName(address.label)
+        : (name ?? `${found.lat.toFixed(5)}, ${found.lng.toFixed(5)}`),
+    );
+    setPoint({
+      lat: found.lat,
+      lng: found.lng,
+      placeId: address?.placeId ?? null,
+      fullAddress: address?.fullLabel
+        ? withName(address.fullLabel)
+        : (name ?? null),
+    });
+    setOpen(false);
+    setNote(
+      "Location pinned from your link. You can edit the address if you like.",
+    );
+  }
+
+  function onPaste(event: React.ClipboardEvent<HTMLInputElement>) {
+    const pasted = event.clipboardData.getData("text");
+    const parsed = parseMapInput(pasted);
+    if (!parsed) return; // an ordinary address: paste as normal
+    event.preventDefault();
+    void applyPasted(parsed);
+  }
+
   function confirmFromMap(picked: PickedPoint) {
     setSearching(false);
     setText(picked.address);
-    setPoint({ lat: picked.lat, lng: picked.lng, placeId: picked.placeId });
+    setPoint({
+      lat: picked.lat,
+      lng: picked.lng,
+      placeId: picked.placeId,
+      fullAddress: picked.fullAddress,
+    });
     setMapOpen(false);
     setNote("");
   }
 
-  return (
-    <div className="text-sm font-medium">
-      <label htmlFor={id}>{label}</label>
+  const currentButton = allowCurrentLocation && (
+    <button
+      type="button"
+      onClick={locateMe}
+      disabled={locating}
+      aria-label="Use my current location"
+      title="Use my current location"
+      className={compact ? iconButton : linkButton}
+    >
+      <Crosshair
+        size={compact ? 16 : 13}
+        className={locating ? "animate-pulse" : undefined}
+      />
+      {!compact && (locating ? "Finding you…" : "Use my current location")}
+    </button>
+  );
 
-      <div className="relative">
+  const mapButton = (
+    <button
+      type="button"
+      onClick={() => {
+        onInteract?.();
+        setMapOpen(true);
+      }}
+      aria-label="Choose on map"
+      title="Choose on map"
+      className={`${compact ? iconButton : linkButton} ${
+        compact && point ? "!text-emerald-600" : ""
+      }`}
+    >
+      <MapIcon size={compact ? 16 : 13} />
+      {!compact && "Choose on map"}
+    </button>
+  );
+
+  return (
+    <div className={compact ? "text-sm" : "text-sm font-medium"}>
+      {!compact && <label htmlFor={id}>{label}</label>}
+
+      <div
+        className={
+          compact ? "relative mt-2 flex items-center gap-1" : "relative"
+        }
+      >
         <input
           id={id}
           name={name}
@@ -214,25 +390,37 @@ export function LocationField({
             setOpen(true);
             setNote("");
           }}
+          onPaste={onPaste}
           onFocus={() => setOpen(true)}
           onBlur={() => setOpen(false)}
           onKeyDown={onKeyDown}
           autoComplete="off"
           role="combobox"
+          aria-label={compact ? label : undefined}
           aria-autocomplete="list"
           aria-expanded={shown.length > 0}
           aria-controls={listId}
           aria-activedescendant={
             active >= 0 ? `${listId}-${active}` : undefined
           }
-          className={inputClassName}
+          className={
+            compact ? `${inputClassName} min-w-0 flex-1` : inputClassName
+          }
           placeholder={placeholder}
         />
+        {compact && (
+          <div className="flex shrink-0 items-center">
+            {currentButton}
+            {mapButton}
+          </div>
+        )}
         {shown.length > 0 && (
           <ul
             id={listId}
             role="listbox"
-            className="absolute left-0 right-0 top-full z-20 mt-1 max-h-64 overflow-auto border border-zinc-300 bg-white shadow-lg"
+            className={`absolute left-0 right-0 top-full z-30 mt-1 max-h-64 overflow-auto border border-zinc-300 bg-white shadow-lg ${
+              compact ? "min-w-[16rem]" : ""
+            }`}
           >
             {shown.map((suggestion, index) => (
               <li
@@ -256,38 +444,25 @@ export function LocationField({
         )}
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1">
-        {allowCurrentLocation && (
-          <button
-            type="button"
-            onClick={useCurrentLocation}
-            disabled={locating}
-            className={linkButton}
-          >
-            <Crosshair size={13} />
-            {locating ? "Finding you…" : "Use my current location"}
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={() => {
-            onInteract?.();
-            setMapOpen(true);
-          }}
-          className={linkButton}
-        >
-          <MapPin size={13} />
-          Choose on map
-        </button>
-        {point && (
-          <span className="text-xs font-normal text-zinc-500">
-            Location pinned
-          </span>
-        )}
-      </div>
+      {!compact && (
+        <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1">
+          {currentButton}
+          {mapButton}
+          {point && (
+            <span className="text-xs font-normal text-zinc-500">
+              Location pinned
+            </span>
+          )}
+        </div>
+      )}
 
       {note && (
-        <p role="status" className="mt-1 text-xs font-normal text-zinc-600">
+        <p
+          role="status"
+          className={`mt-1 font-normal text-zinc-600 ${
+            compact ? "text-[11px] leading-4" : "text-xs"
+          }`}
+        >
           {note}
         </p>
       )}
@@ -312,16 +487,24 @@ export function LocationField({
         name={`${name}_place_id`}
         value={point?.placeId ?? ""}
       />
+      <input
+        type="hidden"
+        name={`${name}_full_address`}
+        value={point?.fullAddress ?? ""}
+      />
 
-      {mapOpen && (
-        <MapPicker
-          apiKey={TILE_KEY}
-          title={label}
-          initial={point ? { lat: point.lat, lng: point.lng } : null}
-          onCancel={() => setMapOpen(false)}
-          onConfirm={confirmFromMap}
-        />
-      )}
+      {mapOpen &&
+        // Rendered on <body> so no parent (hero, form) can clip or cover it.
+        createPortal(
+          <MapPicker
+            apiKey={TILE_KEY}
+            title={label}
+            initial={point ? { lat: point.lat, lng: point.lng } : null}
+            onCancel={() => setMapOpen(false)}
+            onConfirm={confirmFromMap}
+          />,
+          document.body,
+        )}
     </div>
   );
 }

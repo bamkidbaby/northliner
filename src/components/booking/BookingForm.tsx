@@ -13,7 +13,10 @@ import type { Service, Vehicle } from "@/lib/data";
 import { createBooking, type BookingState } from "@/app/booking/actions";
 import { track } from "@/lib/analytics";
 import { SuccessCheck } from "@/components/ui/SuccessCheck";
-import { LocationField } from "@/components/booking/LocationField";
+import {
+  LocationField,
+  type LocationPoint,
+} from "@/components/booking/LocationField";
 
 const fieldClass =
   "mt-2 w-full border border-zinc-300 bg-white px-3 py-3 text-sm outline-none transition focus:border-black focus:ring-1 focus:ring-black";
@@ -25,6 +28,8 @@ type BookingFormProps = {
 type Prefill = {
   pickup?: string;
   destination?: string;
+  pickupPoint?: LocationPoint;
+  destinationPoint?: LocationPoint;
   date?: string;
   passengers?: string;
   service?: string;
@@ -32,6 +37,35 @@ type Prefill = {
 };
 
 const initialState: BookingState = { status: "idle" };
+
+/**
+ * The home quick-booking bar passes a pinned point as from_lat, from_lng and
+ * from_place_id (and the same with "to"). The server re-checks everything
+ * on submit, so this only needs to reject unusable numbers.
+ */
+function readPoint(
+  params: URLSearchParams,
+  prefix: "from" | "to",
+): LocationPoint | undefined {
+  const latText = params.get(`${prefix}_lat`);
+  const lngText = params.get(`${prefix}_lng`);
+  if (!latText || !lngText) return undefined;
+  const lat = Number(latText);
+  const lng = Number(lngText);
+  if (
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng) ||
+    Math.abs(lat) > 90 ||
+    Math.abs(lng) > 180
+  )
+    return undefined;
+  return {
+    lat,
+    lng,
+    placeId: params.get(`${prefix}_place_id`) || null,
+    fullAddress: params.get(`${prefix}_full_address`) || null,
+  };
+}
 
 export function BookingForm(props: BookingFormProps) {
   const [round, setRound] = useState(0);
@@ -50,6 +84,8 @@ function PrefilledForm(props: BookingFormProps & { onReset: () => void }) {
   const prefill: Prefill = {
     pickup: params.get("from") ?? undefined,
     destination: params.get("to") ?? undefined,
+    pickupPoint: readPoint(params, "from"),
+    destinationPoint: readPoint(params, "to"),
     date: params.get("date") ?? undefined,
     passengers: params.get("passengers") ?? undefined,
     service: props.services.find((s) => s.slug === params.get("service"))
@@ -181,6 +217,7 @@ function Form({
         label="Pickup Location"
         placeholder="e.g. Victoria Island, Lagos"
         defaultValue={prefill.pickup}
+        defaultPoint={prefill.pickupPoint}
         error={errors.pickup}
         inputClassName={fieldClass}
         allowCurrentLocation
@@ -191,6 +228,7 @@ function Form({
         label="Destination"
         placeholder="Where are you going?"
         defaultValue={prefill.destination}
+        defaultPoint={prefill.destinationPoint}
         error={errors.destination}
         inputClassName={fieldClass}
         onInteract={start}
