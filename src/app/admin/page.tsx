@@ -47,11 +47,11 @@ export default async function AdminPage({
                 key={s}
                 href={s === "all" ? "/admin" : `/admin?status=${s}`}
                 aria-current={current ? "page" : undefined}
-                className={`p-5 last:col-span-2 md:last:col-span-1 ${current ? "bg-black text-white" : "bg-white hover:bg-zinc-50"}`}
+                className={`p-5 ${current ? "bg-black text-white" : "bg-white hover:bg-zinc-50"}`}
               >
                 <Icon size={20} aria-hidden />
                 <span className="display-text mt-4 block text-3xl">{totals[s]}</span>
-                <span className="text-sm capitalize">{s}</span>
+                <span className="text-sm capitalize">{s.replace("_", " ")}</span>
               </Link>
             );
           })}
@@ -64,7 +64,7 @@ export default async function AdminPage({
         ) : !bookings.length ? (
           <div className="mt-10 border border-dashed border-zinc-300 p-12 text-center text-zinc-500">
             <Inbox className="mx-auto mb-3" aria-hidden />
-            No {active} bookings yet.
+            No {active?.replace("_", " ")} bookings yet.
           </div>
         ) : (
           <ul className="mt-10 border-t border-black">

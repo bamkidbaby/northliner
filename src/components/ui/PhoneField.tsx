@@ -12,6 +12,14 @@ const CODES = [
   { code: "", label: "Other" },
 ];
 
+// Display only: 803 123 4567, or 0803 123 4567 if typed with the 0.
+function format(digits: string) {
+  const first = digits.startsWith("0") ? 4 : 3;
+  return [digits.slice(0, first), digits.slice(first, first + 3), digits.slice(first + 3)]
+    .filter(Boolean)
+    .join(" ");
+}
+
 export function PhoneField({
   name = "phone",
   label = "Phone number",
@@ -61,6 +69,19 @@ export function PhoneField({
     setNumber(digits.slice(0, 15));
   }
 
+  // Keeps the cursor beside the same digit after the spaces move.
+  function edit(input: HTMLInputElement) {
+    const before = input.value.slice(0, input.selectionStart ?? 0).replace(/\D/g, "").length;
+    change(input.value);
+    requestAnimationFrame(() => {
+      let position = 0;
+      for (let seen = 0; position < input.value.length && seen < before; position++) {
+        if (/\d/.test(input.value[position])) seen++;
+      }
+      input.setSelectionRange(position, position);
+    });
+  }
+
   const invalid = !value && (touched || showError);
 
   return (
@@ -83,9 +104,10 @@ export function PhoneField({
           inputMode="numeric"
           autoComplete="tel"
           required
-          value={number}
+          value={code === "234" ? format(number) : number}
+          placeholder={code === "234" ? "803 123 4567" : undefined}
           ref={(el) => el?.setCustomValidity(message)}
-          onChange={(e) => change(e.target.value)}
+          onChange={(e) => edit(e.target)}
           onBlur={() => setTouched(true)}
           onInvalid={() => setTouched(true)}
           aria-invalid={invalid}

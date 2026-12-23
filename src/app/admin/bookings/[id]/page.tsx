@@ -5,9 +5,19 @@ import {
   MapPin, MessageCircle, Phone, Save, StickyNote, Users,
 } from "lucide-react";
 import { AdminHeader } from "@/components/admin/AdminHeader";
+import { AssignPanel } from "@/components/admin/AssignPanel";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { requireAdmin, STATUSES } from "@/lib/admin";
 import { updateStatus } from "../../actions";
+
+const RESULTS: Record<string, string> = {
+  saved: "Status saved.",
+  failed: "Status wasn’t saved. Completed and cancelled bookings can’t change.",
+  assigned: "Driver assigned.",
+  driver_busy: "That driver already has a trip at this time. Choose another driver.",
+  vehicle_busy: "That vehicle is already booked at this time. Choose another vehicle.",
+  assign_failed: "The trip wasn’t assigned. Check the driver and hours, then try again.",
+};
 
 export default async function BookingPage({
   params,
@@ -50,6 +60,12 @@ export default async function BookingPage({
           Received {new Date(b.created_at).toLocaleString("en-NG", { timeZone: "Africa/Lagos" })}
         </p>
 
+        {result && RESULTS[result] && (
+          <p role="status" className={`mt-6 border p-4 text-sm ${result === "saved" || result === "assigned" ? "border-emerald-700 text-emerald-800" : "border-red-700 text-red-700"}`}>
+            {RESULTS[result]}
+          </p>
+        )}
+
         <div className="mt-10 grid gap-8 lg:grid-cols-[1.6fr_1fr]">
           <div>
             <div className="space-y-6 bg-black p-6 text-white sm:p-8">
@@ -79,6 +95,10 @@ export default async function BookingPage({
             </div>
           </div>
 
+          <div className="space-y-6">
+          {["new", "contacted", "confirmed", "assigned"].includes(b.status) && (
+            <AssignPanel bookingId={b.id} vehicleName={b.vehicle} />
+          )}
           <aside className="h-fit space-y-6 border border-zinc-200 p-6">
             <h2 className="display-text text-xl">Contact customer</h2>
             <div className="space-y-2">
@@ -93,19 +113,17 @@ export default async function BookingPage({
               <label className="block text-sm">
                 Status
                 <select key={b.status} name="status" defaultValue={b.status} className="contact-input capitalize">
-                  {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+                  {STATUSES.filter((s) => s !== "assigned" || b.status === "assigned").map((s) => (
+                    <option key={s} value={s}>{s.replace("_", " ")}</option>
+                  ))}
                 </select>
               </label>
               <button className="mt-3 flex w-full items-center justify-center gap-2 bg-black p-3 text-sm font-semibold text-white">
                 <Save size={16} aria-hidden /> Save status
               </button>
-              {result && (
-                <p role="status" className="mt-3 text-sm">
-                  {result === "saved" ? "Status saved." : "Status wasn’t saved. Try again."}
-                </p>
-              )}
             </form>
           </aside>
+          </div>
         </div>
       </main>
     </>
