@@ -166,6 +166,12 @@ function Form({
           Thanks for sharing the details. A Northline coordinator will follow up
           to confirm the journey.
         </p>
+        {state.reference && (
+          <p className="mt-4">
+            Your reference is <strong>{state.reference}</strong>. Keep it to{" "}
+            <a href="/track" className="underline">track your booking</a>.
+          </p>
+        )}
         {state.whatsappUrl && (
           <a
             href={state.whatsappUrl}

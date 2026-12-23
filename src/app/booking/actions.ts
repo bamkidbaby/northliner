@@ -14,6 +14,7 @@ export type BookingState = {
   message?: string;
   errors?: Record<string, string>;
   whatsappUrl?: string;
+  reference?: string;
 };
 
 const required = [
@@ -289,9 +290,10 @@ export async function createBooking(
     };
   }
 
+  let reference: string | undefined;
   try {
     const db = supabaseAdmin();
-    let { error } = await db.from("bookings").insert(booking);
+    let { data, error } = await db.from("bookings").insert(booking).select("reference").single();
 
     // A request should never be lost because the optional map details
     // couldn't be saved (for example a migration that hasn't been run yet).
@@ -301,13 +303,14 @@ export async function createBooking(
         "Booking insert with location details failed, retrying without them:",
         error.message,
       );
-      ({ error } = await db.from("bookings").insert(withoutLocation(booking)));
+      ({ data, error } = await db.from("bookings").insert(withoutLocation(booking)).select("reference").single());
     }
 
     if (error) {
       console.error("Booking insert failed:", error.message);
       return failed;
     }
+    reference = data?.reference;
   } catch (error) {
     console.error("Booking insert failed:", error);
     return failed;
@@ -316,7 +319,7 @@ export async function createBooking(
   // Runs after the response. The booking is already saved if this fails.
   after(() => notifyTeam(booking));
 
-  return { status: "success", whatsappUrl: await whatsappLink(booking) };
+  return { status: "success", reference, whatsappUrl: await whatsappLink(booking) };
 }
 
 async function whatsappLink(booking: BookingInsert) {

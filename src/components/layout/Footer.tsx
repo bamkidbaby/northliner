@@ -44,6 +44,9 @@ export async function Footer() {
               >
                 Book a Journey
               </Link>
+              <Link href="/track" className="text-sm text-zinc-300 hover:text-white">
+                Track booking
+              </Link>
               <Link
                 href={account.href}
                 className="text-sm text-zinc-300 hover:text-white"
