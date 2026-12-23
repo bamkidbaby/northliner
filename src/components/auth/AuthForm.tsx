@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useState, type FormEvent } from "react";
-import { ArrowRight, Eye, EyeOff, LoaderCircle } from "lucide-react";
+import { ArrowRight, CircleAlert, Eye, EyeOff, LoaderCircle } from "lucide-react";
 import type { AuthState } from "@/app/login/actions";
 import { PhoneField } from "@/components/ui/PhoneField";
 
@@ -58,11 +58,13 @@ export function AuthForm({
         const isNew = key === "new_password";
         return (
           <div key={key} className="text-sm">
-            <label htmlFor={key}>{label}</label>
+            <label htmlFor={key} className="flex items-center gap-2">
+              {label}
+            </label>
             <div className="relative">
               <input
                 id={key}
-                className={`contact-input ${isPassword ? "pr-12" : ""}`}
+                className={`contact-input !p-4 !text-base ${isPassword ? "!pr-14" : ""}`}
                 name={name}
                 type={isPassword && show ? "text" : type}
                 autoComplete={autoComplete}
@@ -109,9 +111,13 @@ export function AuthForm({
           </div>
         );
       })}
-      {state.error && <p role="alert" className="text-red-700 text-sm">{state.error}</p>}
+      {state.error && (
+        <p role="alert" className="flex items-center gap-2 text-sm text-red-700">
+          <CircleAlert size={16} className="shrink-0" aria-hidden /> {state.error}
+        </p>
+      )}
       {state.message && <p role="status" className="text-green-700 text-sm">{state.message}</p>}
-      <button disabled={pending} className="flex w-full items-center justify-between bg-black px-5 py-4 text-sm font-semibold text-white disabled:opacity-50">
+      <button disabled={pending} className="flex w-full items-center justify-between bg-black px-7 py-6 text-sm font-semibold text-white disabled:opacity-50">
         {submit}
         {pending ? <LoaderCircle size={18} className="animate-spin" aria-hidden /> : <ArrowRight size={18} aria-hidden />}
       </button>

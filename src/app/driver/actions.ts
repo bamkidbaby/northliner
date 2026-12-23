@@ -18,6 +18,6 @@ export async function setTripStatus(bookingId: string, status: string) {
     redirect("/driver?failed=1");
   }
   after(() => sendStatusEmail(bookingId));
-  revalidatePath("/driver");
-  redirect("/driver");
+  revalidatePath("/driver", "layout");
+
 }

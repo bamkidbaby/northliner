@@ -7,10 +7,17 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get("code");
   const go = (path: string) => NextResponse.redirect(new URL(path, request.url));
 
-  if (!code) return go("/login?link=failed");
+  if (searchParams.get("error") === "access_denied") return go("/login?link=google");
+  if (!code) {
+    console.error("Auth callback without a code:", searchParams.get("error_code"), searchParams.get("error_description"));
+    return go("/login?link=failed");
+  }
   const supabase = await createSessionClient();
   const { data, error } = await supabase.auth.exchangeCodeForSession(code);
-  if (error) return go("/login?link=failed");
+  if (error) {
+    console.error("Code exchange failed:", error.code, error.message);
+    return go(`/login?link=failed&reason=${encodeURIComponent(error.code ?? "exchange_failed")}`);
+  }
 
   const { error: claim } = await supabase.rpc("claim_guest_bookings");
   if (claim) console.error("claim_guest_bookings:", claim.message);

@@ -4,6 +4,16 @@ import { NextResponse, type NextRequest } from "next/server";
 const PROTECTED = ["/admin", "/driver", "/account"];
 
 export async function proxy(request: NextRequest) {
+  // If Supabase rejects our callback address, it sends the code to the Site URL
+  // (the home page) instead. Pass it on so the sign-in can finish.
+  const query = request.nextUrl.searchParams;
+  if (request.nextUrl.pathname === "/" && (query.has("code") || query.has("error_code"))) {
+    console.warn("OAuth response arrived at / instead of /auth/callback. Check Supabase Redirect URLs.");
+    const callback = request.nextUrl.clone();
+    callback.pathname = "/auth/callback";
+    return NextResponse.redirect(callback);
+  }
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(

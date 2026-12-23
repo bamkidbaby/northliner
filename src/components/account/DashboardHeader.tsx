@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { ExternalLink, KeyRound, LogOut, type LucideIcon } from "lucide-react";
+import { ExternalLink, LogOut } from "lucide-react";
+import { DashboardNav } from "@/components/account/DashboardNav";
 import { signOut } from "@/app/login/actions";
 
-type NavLink = { href: string; label: string; Icon: LucideIcon };
-
-export function DashboardHeader({ email, home, links }: { email?: string; home: string; links: NavLink[] }) {
+export function DashboardHeader({ email, role }: { email?: string; role: "client" | "driver" }) {
+  const home = role === "client" ? "/account" : "/driver";
   return (
     <header className="bg-black text-white">
       <div className="page-shell flex min-h-20 items-center justify-between gap-4">
@@ -21,13 +21,7 @@ export function DashboardHeader({ email, home, links }: { email?: string; home: 
           </form>
         </div>
       </div>
-      <nav aria-label="Dashboard sections" className="page-shell flex gap-6 overflow-x-auto border-t border-white/15 py-3 text-sm">
-        {[...links, { href: "/reset-password", label: "Password", Icon: KeyRound }].map(({ href, label, Icon }) => (
-          <Link key={href} href={href} className="flex shrink-0 items-center gap-2 hover:underline">
-            <Icon size={16} aria-hidden /> {label}
-          </Link>
-        ))}
-      </nav>
+      <DashboardNav role={role} />
     </header>
   );
 }

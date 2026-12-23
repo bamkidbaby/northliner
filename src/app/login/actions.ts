@@ -78,6 +78,21 @@ export async function updatePassword(_: AuthState, form: FormData): Promise<Auth
   redirect(homePathFor(await getRole(user.id)));
 }
 
+export async function signInWithGoogle() {
+  const supabase = await createSessionClient();
+  const redirectTo = await callbackUrl();
+  console.log("Google sign-in returns to:", redirectTo);
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo },
+  });
+  if (error || !data.url) {
+    console.error("Google sign-in didn’t start:", error?.message);
+    redirect("/login?link=google");
+  }
+  redirect(data.url);
+}
+
 export async function signOut() {
   const supabase = await createSessionClient();
   await supabase.auth.signOut();
