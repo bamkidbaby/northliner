@@ -1,6 +1,6 @@
 import { MessageCircle, Navigation, Phone } from "lucide-react";
 import { setTripStatus } from "@/app/driver/actions";
-import { StatusBadge } from "@/components/admin/StatusBadge";
+import { AddToCalendar, Progress, Route } from "@/components/account/ui";
 
 export type Trip = {
   assignment_id: string;
@@ -21,63 +21,61 @@ const NEXT: Record<string, { status: string; label: string }> = {
   in_progress: { status: "completed", label: "Complete trip" },
 };
 
-const when = (iso: string) =>
-  new Intl.DateTimeFormat("en-NG", {
-    timeZone: "Africa/Lagos", weekday: "short", day: "numeric", month: "short",
-    hour: "numeric", minute: "2-digit",
-  }).format(new Date(iso));
-
 function directions(b: Trip["booking"]) {
   // Head to the pickup until the passenger is on board.
-  const toDropOff = b.status === "in_progress";
-  const lat = toDropOff ? b.destination_lat : b.pickup_lat;
-  const lng = toDropOff ? b.destination_lng : b.pickup_lng;
-  const target = lat != null && lng != null ? `${lat},${lng}` : toDropOff ? b.destination : b.pickup;
+  const out = b.status === "in_progress";
+  const lat = out ? b.destination_lat : b.pickup_lat;
+  const lng = out ? b.destination_lng : b.pickup_lng;
+  const target = lat != null && lng != null ? `${lat},${lng}` : out ? b.destination : b.pickup;
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(target)}`;
 }
 
-const button = "flex items-center justify-center gap-2 border border-black px-3 py-4 text-sm font-semibold";
+const button = "flex items-center justify-center gap-2 border-r border-zinc-200 py-4 text-sm font-semibold last:border-r-0 hover:bg-zinc-100";
 
 export function TripCard({ trip }: { trip: Trip }) {
   const b = trip.booking;
   const next = NEXT[b.status];
+  const time = new Intl.DateTimeFormat("en-NG", { timeZone: "Africa/Lagos", hour: "2-digit", minute: "2-digit" }).format(new Date(trip.starts_at));
   const phone = b.phone.replace(/\D/g, "").replace(/^0/, "234");
+  const hello = `Hello ${b.name}, this is your Northline driver for booking ${b.reference}.`;
 
   return (
-    <li className="border border-zinc-200 p-5">
-      <div className="flex flex-wrap justify-between gap-2 text-sm">
-        <span className="font-semibold">{when(trip.starts_at)}</span>
-        <span className="flex items-center gap-3 text-zinc-500">{b.reference} <StatusBadge status={b.status} /></span>
+    <li className="border border-black">
+      <div className="p-5 sm:p-7">
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="display-text text-4xl tracking-[-0.05em]">{time}</p>
+          <p className="text-sm text-zinc-500">{b.reference}</p>
+        </div>
+        <div className="my-6"><Route from={b.pickup} to={b.destination} /></div>
+        <Progress status={b.status} />
+        <p className="mt-5 font-semibold">{b.name}</p>
+        <p className="text-sm text-zinc-500">{b.passengers} passenger(s) · {b.vehicle}</p>
+        {b.notes && <p className="mt-4 whitespace-pre-wrap break-words border-l-2 border-black pl-3 text-sm">{b.notes}</p>}
+        {b.status === "assigned" && (
+          <div className="mt-4"><AddToCalendar start={trip.starts_at} title={`Trip ${b.reference}`} place={b.pickup} /></div>
+        )}
       </div>
-      <dl className="mt-4 space-y-3">
-        <div><dt className="text-sm text-zinc-500">From</dt><dd className="text-lg">{b.pickup}</dd></div>
-        <div><dt className="text-sm text-zinc-500">To</dt><dd className="text-lg">{b.destination}</dd></div>
-      </dl>
-      <p className="mt-4 text-sm font-semibold">{b.name} · {b.passengers} passenger(s) · {b.vehicle}</p>
-      {b.notes && <p className="mt-2 whitespace-pre-wrap break-words text-sm">{b.notes}</p>}
-
       {next && (
         <>
-          <div className="mt-5 grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-3 border-t border-zinc-200">
             <a href={`tel:${b.phone}`} className={button}><Phone size={16} aria-hidden /> Call</a>
-            <a href={`https://wa.me/${phone}`} target="_blank" rel="noreferrer" className={button}>
-              <MessageCircle size={16} aria-hidden /> Chat
+            <a href={`https://wa.me/${phone}?text=${encodeURIComponent(hello)}`} target="_blank" rel="noreferrer" className={button}>
+              <MessageCircle size={16} aria-hidden /> Message
             </a>
             <a href={directions(b)} target="_blank" rel="noreferrer" className={button}>
-              <Navigation size={16} aria-hidden /> Go
+              <Navigation size={16} aria-hidden /> Navigate
             </a>
           </div>
-          <form action={setTripStatus.bind(null, b.id, next.status)} className="mt-3">
+          <form action={setTripStatus.bind(null, b.id, next.status)}>
             {next.status === "completed" && (
-              <label className="mb-3 flex items-center gap-2 text-sm">
+              <label className="flex items-center gap-2 border-t border-zinc-200 p-4 text-sm">
                 <input type="checkbox" required className="size-5" /> The passenger has been dropped off
               </label>
             )}
-            <button className="w-full bg-black px-5 py-5 font-semibold text-white">{next.label}</button>
+            <button className="w-full bg-black px-5 py-5 font-semibold text-white hover:bg-zinc-800">{next.label}</button>
           </form>
         </>
       )}
     </li>
   );
 }
-

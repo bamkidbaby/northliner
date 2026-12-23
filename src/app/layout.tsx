@@ -7,7 +7,6 @@ import { Footer } from "@/components/layout/Footer";
 import { HideOnAdmin } from "@/components/layout/HideOnAdmin";
 import { ScrollToTop } from "@/components/ui/ScrollToTop";
 import { SITE, SITE_URL } from "@/lib/site";
-import { getCurrentUser, getRole, homePathFor } from "@/lib/auth/roles";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -32,10 +31,6 @@ export const metadata: Metadata = {
   description: SITE.description,
   // "./" resolves to each page's own path, so every page gets its own canonical.
   alternates: { canonical: "./" },
-  // Google Search Console HTML-tag verification (set GOOGLE_SITE_VERIFICATION in Vercel).
-  verification: process.env.GOOGLE_SITE_VERIFICATION
-    ? { google: process.env.GOOGLE_SITE_VERIFICATION }
-    : undefined,
   openGraph: {
     siteName: SITE.name,
     locale: "en_NG",
@@ -87,19 +82,11 @@ const localBusinessJsonLd = {
   },
 };
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const user = await getCurrentUser();
-  let account: { label: string; href: string } | undefined;
-  if (user) {
-    const role = await getRole(user.id);
-    const label = { admin: "Dashboard", driver: "My trips", client: "My account" }[role];
-    account = { label, href: homePathFor(role) };
-  }
-
   return (
     <html
       lang="en"
@@ -115,7 +102,7 @@ export default async function RootLayout({
           }}
         />
         <HideOnAdmin>
-          <Navbar account={account} />
+          <Navbar />
         </HideOnAdmin>
         <main className="flex-1">{children}</main>
         <HideOnAdmin>
