@@ -5,6 +5,9 @@ import { getContact, getFleet } from "@/lib/queries";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { allowSubmission } from "@/lib/rate-limit";
 import { inNigeria } from "@/lib/map-input";
+import { getCurrentUser } from "@/lib/auth/roles";
+import { normalisePhone } from "@/lib/phone";
+import { createSessionClient } from "@/lib/supabase-server";
 
 export type BookingState = {
   status: "idle" | "success" | "error";
@@ -25,6 +28,19 @@ const required = [
   "phone",
   "email",
 ];
+
+const missing: Record<string, string> = {
+  type: "Choose a journey type.",
+  vehicle: "Choose a vehicle, or let us recommend one.",
+  pickup: "Enter where we should pick you up.",
+  destination: "Enter where you’re going.",
+  date: "Choose your travel date.",
+  time: "Choose your pickup time.",
+  passengers: "Choose the number of passengers.",
+  name: "Enter your full name.",
+  phone: "Enter your phone number so we can confirm the journey.",
+  email: "Enter your email address.",
+};
 
 type Point = {
   lat: number;
@@ -155,6 +171,23 @@ function mapUrl(lat?: number, lng?: number) {
   return `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
 }
 
+/** The signed-in user's own details, used to prefill the booking form. */
+export async function getContactDetails() {
+  const user = await getCurrentUser();
+  if (!user) return null;
+  const supabase = await createSessionClient();
+  const { data } = await supabase
+    .from("profiles")
+    .select("full_name, phone")
+    .eq("id", user.id)
+    .maybeSingle();
+  return {
+    name: String(data?.full_name ?? ""),
+    email: user.email ?? "",
+    phone: normalisePhone(String(data?.phone ?? "")) ?? "",
+  };
+}
+
 export async function createBooking(
   _previous: BookingState,
   form: FormData,
@@ -166,7 +199,7 @@ export async function createBooking(
   if (read("company_url")) return { status: "success" };
 
   for (const key of required) {
-    if (!read(key)) errors[key] = "This field is required.";
+    if (!read(key)) errors[key] = missing[key];
   }
   for (const key of [...required, "notes"]) {
     const max = key === "notes" ? 2000 : 200;
@@ -176,7 +209,10 @@ export async function createBooking(
 
   const email = read("email");
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-    errors.email = "Enter a valid email address.";
+    errors.email = "Enter a valid email address, such as name@example.com.";
+
+  const phone = normalisePhone(read("phone"));
+  if (read("phone") && !phone) errors.phone = "Enter a valid phone number.";
 
   const date = read("date");
   const today = new Intl.DateTimeFormat("en-CA", {
@@ -187,12 +223,12 @@ export async function createBooking(
     const real =
       !Number.isNaN(parsed.getTime()) &&
       parsed.toISOString().slice(0, 10) === date;
-    if (!real) errors.date = "Enter a valid date.";
+    if (!real) errors.date = "That date doesn’t exist. Choose it from the calendar.";
     else if (date < today) errors.date = "Choose today or a later date.";
   }
 
   if (read("time") && !/^([01]\d|2[0-3]):[0-5]\d$/.test(read("time")))
-    errors.time = "Enter a valid time.";
+    errors.time = "Enter the time as hours and minutes, such as 14:30.";
 
   const passengers = Number(read("passengers"));
   if (!Number.isInteger(passengers) || passengers < 1 || passengers > 14)
@@ -204,7 +240,9 @@ export async function createBooking(
   if (destinationPoint.error && !errors.destination)
     errors.destination = destinationPoint.error;
 
-  if (Object.keys(errors).length > 0) return { status: "error", errors };
+  if (Object.keys(errors).length > 0) {
+    return { status: "error", errors, message: "Please check the highlighted fields." };
+  }
 
   // The browser limits this too, but requests can be edited.
   try {
@@ -230,7 +268,7 @@ export async function createBooking(
     travel_time: read("time"),
     passengers,
     name: read("name"),
-    phone: read("phone"),
+    phone: phone ?? "",
     email,
     notes: read("notes") || null,
     // Only present when the customer chose a point on the map, used their

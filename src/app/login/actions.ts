@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCurrentUser, getRole, homePathFor, safeNext } from "@/lib/auth/roles";
+import { normalisePhone } from "@/lib/phone";
 import { createSessionClient } from "@/lib/supabase-server";
 
 export type AuthState = { error?: string; message?: string };
@@ -31,9 +32,11 @@ export async function signIn(_: AuthState, form: FormData): Promise<AuthState> {
 
 export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
   const full_name = field(form, "full_name");
-  const phone = field(form, "phone");
+  const phone = normalisePhone(field(form, "phone"));
   const email = field(form, "email");
-  if (!full_name || !phone || !email) return { error: "Fill in every field." };
+  if (!full_name) return { error: "Enter your full name." };
+  if (!phone) return { error: "Enter a valid phone number." };
+  if (!email) return { error: "Enter your email address." };
   if (password(form).length < 8) return { error: "Use a password of at least 8 characters." };
 
   const supabase = await createSessionClient();
@@ -45,7 +48,13 @@ export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
   });
   if (error) {
     console.error("Sign-up:", error.code);
-    return { error: "We couldn’t create the account. Try a stronger password, or try again shortly." };
+    if (error.code === "weak_password") {
+      return { error: "That password is too weak. Try a longer one with letters and numbers." };
+    }
+    if (error.code?.startsWith("over_")) {
+      return { error: "Too many attempts. Please wait a while and try again." };
+    }
+    return { error: "We couldn’t create the account right now. Please try again shortly." };
   }
   return { message: "Check your email for a link to confirm your account. If you already have one, sign in instead." };
 }

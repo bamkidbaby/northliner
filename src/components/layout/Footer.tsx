@@ -2,9 +2,21 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { navigation } from "@/lib/data";
 import { getContact } from "@/lib/queries";
+import { getCurrentUser, getRole, homePathFor } from "@/lib/auth/roles";
 
 export async function Footer() {
-  const contact = await getContact();
+  const [contact, user] = await Promise.all([getContact(), getCurrentUser()]);
+
+  let account = { label: "Sign in", href: "/login" };
+  if (user) {
+    const role = await getRole(user.id);
+    const label = {
+      admin: "Dashboard",
+      driver: "My trips",
+      client: "My account",
+    }[role];
+    account = { label, href: homePathFor(role) };
+  }
   return (
     <footer className="bg-[#080808] text-white">
       <div className="mx-auto max-w-[1440px] px-5 pb-8 pt-16 sm:px-8 lg:px-12 lg:pt-20">
@@ -36,10 +48,10 @@ export async function Footer() {
                 Book a Journey
               </Link>
               <Link
-                href="/login"
+                href={account.href}
                 className="text-sm text-zinc-300 hover:text-white"
               >
-                Sign in
+                {account.label}
               </Link>
             </div>
           </div>

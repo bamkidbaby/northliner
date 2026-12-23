@@ -10,7 +10,12 @@ import {
 } from "react";
 import { useSearchParams } from "next/navigation";
 import type { Service, Vehicle } from "@/lib/data";
-import { createBooking, type BookingState } from "@/app/booking/actions";
+import {
+  createBooking,
+  getContactDetails,
+  type BookingState,
+} from "@/app/booking/actions";
+import { PhoneField } from "@/components/ui/PhoneField";
 import { track } from "@/lib/analytics";
 import { SuccessCheck } from "@/components/ui/SuccessCheck";
 import {
@@ -19,7 +24,7 @@ import {
 } from "@/components/booking/LocationField";
 
 const fieldClass =
-  "mt-2 w-full border border-zinc-300 bg-white px-3 py-3 text-sm outline-none transition focus:border-black focus:ring-1 focus:ring-black";
+  "mt-2 w-full border border-zinc-300 bg-white px-3 py-3 text-sm outline-none transition focus:border-black focus:ring-1 focus:ring-black aria-[invalid=true]:border-red-700";
 type BookingFormProps = {
   services: Pick<Service, "slug" | "title">[];
   fleet: Pick<Vehicle, "slug" | "name" | "passengers">[];
@@ -112,6 +117,23 @@ function Form({
   const [passengers, setPassengers] = useState(Number(prefill.passengers) || 2);
   const capacity = fleet.find((v) => v.name === vehicle)?.passengers ?? 14;
   const started = useRef(false);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const [savedPhone, setSavedPhone] = useState("");
+
+  // Fills only empty boxes, so nothing the customer typed is replaced.
+  useEffect(() => {
+    getContactDetails()
+      .then((details) => {
+        if (!details) return;
+        if (nameRef.current && !nameRef.current.value)
+          nameRef.current.value = details.name;
+        if (emailRef.current && !emailRef.current.value)
+          emailRef.current.value = details.email;
+        setSavedPhone(details.phone);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (state.status === "success") track("booking-complete");
@@ -186,6 +208,7 @@ function Form({
         Journey Type
         <select
           name="type"
+          aria-invalid={Boolean(errors.type)}
           defaultValue={prefill.service ?? ""}
           className={fieldClass}
         >
@@ -237,6 +260,7 @@ function Form({
         Date
         <input
           name="date"
+          aria-invalid={Boolean(errors.date)}
           defaultValue={prefill.date}
           type="date"
           className={fieldClass}
@@ -245,7 +269,7 @@ function Form({
       </label>
       <label className="text-sm font-medium">
         Time
-        <input name="time" type="time" className={fieldClass} />
+        <input name="time" aria-invalid={Boolean(errors.time)} type="time" className={fieldClass} />
         {error("time")}
       </label>
       <label className="text-sm font-medium">
@@ -271,27 +295,27 @@ function Form({
       <label className="text-sm font-medium">
         Full Name
         <input
+          ref={nameRef}
           name="name"
+          aria-invalid={Boolean(errors.name)}
           autoComplete="name"
           className={fieldClass}
           placeholder="Your full name"
         />
         {error("name")}
       </label>
-      <label className="text-sm font-medium">
-        Phone
-        <input
-          name="phone"
-          autoComplete="tel"
-          className={fieldClass}
-          placeholder="+234"
-        />
-        {error("phone")}
-      </label>
+      <PhoneField
+        defaultValue={savedPhone}
+        showError={Boolean(errors.phone)}
+        className="text-sm font-medium"
+        inputClassName={fieldClass}
+      />
       <label className="text-sm font-medium sm:col-span-2">
         Email
         <input
+          ref={emailRef}
           name="email"
+          aria-invalid={Boolean(errors.email)}
           autoComplete="email"
           type="email"
           className={fieldClass}

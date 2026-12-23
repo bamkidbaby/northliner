@@ -1,8 +1,15 @@
 "use client";
 
-import { startTransition, useActionState, useEffect, useState } from "react";
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { Send } from "lucide-react";
 import { createEnquiry, type EnquiryState } from "@/app/contact/actions";
+import { getContactDetails } from "@/app/booking/actions";
 import { track } from "@/lib/analytics";
 import { SuccessCheck } from "@/components/ui/SuccessCheck";
 
@@ -18,6 +25,22 @@ function Form({ onReset }: { onReset: () => void }) {
     createEnquiry,
     initialState,
   );
+
+  const nameRef = useRef<HTMLInputElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+
+  // Fills only empty boxes, so nothing the visitor typed is replaced.
+  useEffect(() => {
+    getContactDetails()
+      .then((details) => {
+        if (!details) return;
+        if (nameRef.current && !nameRef.current.value)
+          nameRef.current.value = details.name;
+        if (emailRef.current && !emailRef.current.value)
+          emailRef.current.value = details.email;
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (state.status === "success") track("enquiry-sent");
@@ -57,7 +80,7 @@ function Form({ onReset }: { onReset: () => void }) {
     );
 
   return (
-    <form className="bg-white p-6 sm:p-8" method="post" onSubmit={submit}>
+    <form className="bg-white p-6 sm:p-8" method="post" onSubmit={submit} noValidate>
       <div aria-hidden="true" className="absolute -left-2499.75">
         <label>
           Leave this empty
@@ -68,23 +91,27 @@ function Form({ onReset }: { onReset: () => void }) {
         <label className="text-sm font-medium">
           Full Name
           <input
+            ref={nameRef}
             name="name"
+            aria-invalid={Boolean(state.errors?.name)}
             required
             maxLength={200}
             autoComplete="name"
-            className="contact-input"
+            className="contact-input aria-invalid:border-red-700!"
           />
           {error("name")}
         </label>
         <label className="text-sm font-medium">
           Email
           <input
+            ref={emailRef}
             name="email"
+            aria-invalid={Boolean(state.errors?.email)}
             required
             maxLength={200}
             type="email"
             autoComplete="email"
-            className="contact-input"
+            className="contact-input aria-invalid:border-red-700!"
           />
           {error("email")}
         </label>
@@ -92,9 +119,10 @@ function Form({ onReset }: { onReset: () => void }) {
           Subject
           <input
             name="subject"
+            aria-invalid={Boolean(state.errors?.subject)}
             required
             maxLength={200}
-            className="contact-input"
+            className="contact-input aria-invalid:border-red-700!"
           />
           {error("subject")}
         </label>
@@ -102,10 +130,11 @@ function Form({ onReset }: { onReset: () => void }) {
           How can we help?
           <textarea
             name="message"
+            aria-invalid={Boolean(state.errors?.message)}
             required
             maxLength={3000}
             rows={5}
-            className="contact-input"
+            className="contact-input aria-invalid:border-red-700!"
           />
           {error("message")}
         </label>

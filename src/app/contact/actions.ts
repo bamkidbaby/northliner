@@ -12,6 +12,13 @@ export type EnquiryState = {
 
 const limits = { name: 200, email: 200, subject: 200, message: 3000 };
 
+const missing: Record<string, string> = {
+  name: "Enter your full name.",
+  email: "Enter your email address so we can reply.",
+  subject: "Add a short subject.",
+  message: "Tell us how we can help.",
+};
+
 export async function createEnquiry(
   _previous: EnquiryState,
   form: FormData,
@@ -23,14 +30,16 @@ export async function createEnquiry(
   if (read("company_url")) return { status: "success" };
 
   for (const [key, max] of Object.entries(limits)) {
-    if (!read(key)) errors[key] = "This field is required.";
+    if (!read(key)) errors[key] = missing[key];
     else if (read(key).length > max)
       errors[key] = `Keep this under ${max} characters.`;
   }
   if (read("email") && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(read("email"))) {
-    errors.email = "Enter a valid email address.";
+    errors.email = "Enter a valid email address, such as name@example.com.";
   }
-  if (Object.keys(errors).length > 0) return { status: "error", errors };
+  if (Object.keys(errors).length > 0) {
+    return { status: "error", errors, message: "Please check the highlighted fields." };
+  }
 
   const enquiry = {
     name: read("name"),
