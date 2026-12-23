@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { Briefcase, CalendarCheck, Car, ExternalLink, LogOut, Quote } from "lucide-react";
+import { Briefcase, CalendarCheck, Car, ExternalLink, LogOut, Quote, Users } from "lucide-react";
 import { signOut } from "@/app/login/actions";
 
 const links = [
   { href: "/admin", label: "Bookings", Icon: CalendarCheck },
+  { href: "/admin/drivers", label: "Drivers", Icon: Users },
   { href: "/admin/content/fleet", label: "Fleet", Icon: Car },
   { href: "/admin/content/services", label: "Services", Icon: Briefcase },
   { href: "/admin/content/testimonials", label: "Testimonials", Icon: Quote },
