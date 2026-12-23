@@ -1,15 +1,33 @@
 import Link from "next/link";
-import { SignOutButton } from "@/components/auth/SignOutButton";
+import { ExternalLink, KeyRound, LogOut, type LucideIcon } from "lucide-react";
+import { signOut } from "@/app/login/actions";
 
-export function DashboardHeader({ title, email }: { title: string; email?: string }) {
+type NavLink = { href: string; label: string; Icon: LucideIcon };
+
+export function DashboardHeader({ email, home, links }: { email?: string; home: string; links: NavLink[] }) {
   return (
-    <header className="flex flex-wrap items-end justify-between gap-4 border-b border-black pb-6">
-      <div>
-        <h1 className="display-text text-4xl">{title}</h1>
-        {email && <p className="mt-2 break-all text-sm text-zinc-500">{email}</p>}
-        <Link href="/reset-password" className="mt-2 inline-block text-sm underline">Change password</Link>
+    <header className="bg-black text-white">
+      <div className="page-shell flex min-h-20 items-center justify-between gap-4">
+        <Link href={home} className="display-text text-lg tracking-[0.2em]">NORTHLINE</Link>
+        <div className="flex items-center gap-5 text-sm">
+          <span className="hidden text-zinc-400 md:inline">{email}</span>
+          <Link href="/" className="flex items-center gap-2">
+            <ExternalLink size={16} aria-hidden /> <span className="sr-only sm:not-sr-only">View site</span>
+          </Link>
+          <form action={signOut}>
+            <button className="flex items-center gap-2 border border-white/30 px-4 py-2 hover:bg-white hover:text-black">
+              <LogOut size={16} aria-hidden /> Sign out
+            </button>
+          </form>
+        </div>
       </div>
-      <SignOutButton />
+      <nav aria-label="Dashboard sections" className="page-shell flex gap-6 overflow-x-auto border-t border-white/15 py-3 text-sm">
+        {[...links, { href: "/reset-password", label: "Password", Icon: KeyRound }].map(({ href, label, Icon }) => (
+          <Link key={href} href={href} className="flex shrink-0 items-center gap-2 hover:underline">
+            <Icon size={16} aria-hidden /> {label}
+          </Link>
+        ))}
+      </nav>
     </header>
   );
 }

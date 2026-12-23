@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
-import { MessageCircle, Navigation, Phone } from "lucide-react";
+import { CalendarCheck, CircleCheck, Clock, MessageCircle, Navigation, Phone } from "lucide-react";
+import { StatusBadge } from "@/components/admin/StatusBadge";
 import { DashboardHeader } from "@/components/account/DashboardHeader";
 import { getCurrentUser, getRole, homePathFor } from "@/lib/auth/roles";
 import { createSessionClient } from "@/lib/supabase-server";
@@ -52,7 +53,7 @@ function TripCard({ trip }: { trip: Trip }) {
     <li className="border border-zinc-200 p-5">
       <div className="flex flex-wrap justify-between gap-2 text-sm">
         <span className="font-semibold">{when(trip.starts_at)}</span>
-        <span className="capitalize text-zinc-500">{b.reference} · {b.status.replace("_", " ")}</span>
+        <span className="flex items-center gap-3 text-zinc-500">{b.reference} <StatusBadge status={b.status} /></span>
       </div>
       <dl className="mt-4 space-y-3">
         <div><dt className="text-sm text-zinc-500">From</dt><dd className="text-lg">{b.pickup}</dd></div>
@@ -112,8 +113,19 @@ export default async function DriverPage({
   const later = open.filter((t) => !today.includes(t));
 
   return (
-    <div className="mx-auto w-full max-w-xl px-5 py-10">
-      <DashboardHeader title="My trips" email={user.email} />
+    <>
+      <DashboardHeader
+        email={user.email}
+        home="/driver"
+        links={[
+          { href: "#today", label: "Today", Icon: CalendarCheck },
+          { href: "#upcoming", label: "Upcoming", Icon: Clock },
+          { href: "#completed", label: "Completed", Icon: CircleCheck },
+        ]}
+      />
+      <div className="page-shell py-12">
+      <p className="eyebrow text-zinc-500">Driver</p>
+      <h1 className="display-text mt-3 text-4xl sm:text-5xl">Your trips.</h1>
       <dl className="mt-6 grid grid-cols-3 gap-px border border-zinc-200 bg-zinc-200">
         {[["Today", today.length], ["Upcoming", later.length], ["Completed", done.length]].map(([name, count]) => (
           <div key={name} className="bg-white p-4">
@@ -135,9 +147,9 @@ export default async function DriverPage({
       ) : (
         [["Today", today], ["Upcoming", later]].map(([title, list]) =>
           (list as Trip[]).length ? (
-            <section key={title as string}>
+            <section key={title as string} id={(title as string).toLowerCase()}>
               <h2 className="display-text mt-8 text-2xl">{title as string}</h2>
-              <ul className="mt-4 space-y-4">
+              <ul className="mt-4 grid gap-4 lg:grid-cols-2">
                 {(list as Trip[]).map((t) => <TripCard key={t.assignment_id} trip={t} />)}
               </ul>
             </section>
@@ -147,10 +159,11 @@ export default async function DriverPage({
 
       {done.length > 0 && (
         <>
-          <h2 className="display-text mt-10 text-2xl">Recently completed</h2>
-          <ul className="mt-4 space-y-4">{done.map((t) => <TripCard key={t.assignment_id} trip={t} />)}</ul>
+          <h2 id="completed" className="display-text mt-10 text-2xl">Recently completed</h2>
+          <ul className="mt-4 grid gap-4 lg:grid-cols-2">{done.map((t) => <TripCard key={t.assignment_id} trip={t} />)}</ul>
         </>
       )}
-    </div>
+      </div>
+    </>
   );
 }

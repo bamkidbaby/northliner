@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { CalendarCheck, History, User } from "lucide-react";
+import { StatusBadge } from "@/components/admin/StatusBadge";
 import { redirect } from "next/navigation";
 import { DashboardHeader } from "@/components/account/DashboardHeader";
 import { getCurrentUser, getRole, homePathFor } from "@/lib/auth/roles";
@@ -43,7 +45,7 @@ export default async function AccountPage() {
     <li key={b.id} className="border border-zinc-200 p-5 text-sm">
       <div className="flex justify-between gap-3">
         <span className="font-semibold">{b.travel_date}, {b.travel_time.slice(0, 5)}</span>
-        <span className="capitalize">{label(b.status)}</span>
+        <StatusBadge status={b.status} />
       </div>
       <p className="mt-3 text-base">{b.pickup} to {b.destination}</p>
       <p className="mt-1 text-zinc-500">{b.reference} · {b.vehicle} · {b.passengers} passenger(s)</p>
@@ -73,8 +75,21 @@ export default async function AccountPage() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-5 py-12">
-      <DashboardHeader title={`Hello${profile.data?.full_name ? `, ${profile.data.full_name.split(" ")[0]}` : ""}`} email={user.email} />
+    <>
+      <DashboardHeader
+        email={user.email}
+        home="/account"
+        links={[
+          { href: "#upcoming", label: "Upcoming", Icon: CalendarCheck },
+          { href: "#history", label: "History", Icon: History },
+          { href: "#details", label: "My details", Icon: User },
+        ]}
+      />
+      <div className="page-shell py-12">
+      <p className="eyebrow text-zinc-500">My account</p>
+      <h1 className="display-text mt-3 text-4xl sm:text-5xl">
+        Hello{profile.data?.full_name ? `, ${profile.data.full_name.split(" ")[0]}` : ""}.
+      </h1>
       <dl className="mt-8 grid grid-cols-3 gap-px border border-zinc-200 bg-zinc-200">
         {[["Upcoming", upcoming.length], ["Completed", all.filter((b) => b.status === "completed").length], ["All bookings", all.length]].map(([name, count]) => (
           <div key={name} className="bg-white p-4">
@@ -85,23 +100,25 @@ export default async function AccountPage() {
       </dl>
       <Link href="/booking" className="mt-4 block bg-black p-4 text-center text-sm font-semibold text-white">Book a journey</Link>
 
-      <h2 className="display-text mt-10 text-2xl">Upcoming journeys</h2>
+      <h2 id="upcoming" className="display-text mt-10 text-2xl">Upcoming journeys</h2>
       {error ? (
         <p role="alert" className="mt-4 text-red-700">Your bookings couldn’t load. Refresh to try again.</p>
       ) : upcoming.length ? (
-        <ul className="mt-4 space-y-4">{upcoming.map(card)}</ul>
+        <ul className="mt-4 grid gap-4 lg:grid-cols-2">{upcoming.map(card)}</ul>
       ) : (
         <p className="mt-4">Nothing coming up.</p>
       )}
+      <div id="history" />
       {past.length > 0 && (
         <>
           <h2 className="display-text mt-10 text-2xl">History</h2>
-          <ul className="mt-4 space-y-4">{past.map(card)}</ul>
+          <ul className="mt-4 grid gap-4 lg:grid-cols-2">{past.map(card)}</ul>
         </>
       )}
 
-      <h2 className="display-text mt-10 text-2xl">My details</h2>
+      <h2 id="details" className="display-text mt-10 text-2xl">My details</h2>
       <ProfileForm name={profile.data?.full_name ?? ""} phone={normalisePhone(profile.data?.phone ?? "") ?? ""} />
-    </div>
+      </div>
+    </>
   );
 }
