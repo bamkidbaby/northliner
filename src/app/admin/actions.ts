@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { sendStatusEmail } from "@/lib/status-email";
 import { redirect } from "next/navigation";
 import { requireAdmin, STATUSES } from "@/lib/admin";
 import { createSessionClient } from "@/lib/supabase-server";
@@ -11,6 +13,8 @@ export async function updateStatus(id: string, form: FormData) {
   const page = `/admin/bookings/${encodeURIComponent(id)}`;
 
   if (!STATUSES.some((s) => s === status)) redirect(`${page}?result=failed`);
+
+  const { data: before } = await supabase.from("bookings").select("status").eq("id", id).maybeSingle();
 
   const { data, error } = await supabase
     .from("bookings")
@@ -29,6 +33,9 @@ export async function updateStatus(id: string, form: FormData) {
       .is("released_at", null);
     if (release) console.error("Release failed:", release.message);
   }
+
+  // Saving the same status again shouldn't send a second email.
+  if (before?.status !== status) after(() => sendStatusEmail(id));
 
   revalidatePath("/admin");
   redirect(`${page}?result=saved`);
@@ -68,6 +75,7 @@ export async function assignTrip(id: string, form: FormData) {
     redirect(`${page}?result=${result}`);
   }
 
+  after(() => sendStatusEmail(id));
   revalidatePath("/admin");
   redirect(`${page}?result=assigned`);
 }

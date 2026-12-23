@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { sendStatusEmail } from "@/lib/status-email";
 import { redirect } from "next/navigation";
 import { createSessionClient } from "@/lib/supabase-server";
 
@@ -15,6 +17,7 @@ export async function setTripStatus(bookingId: string, status: string) {
     console.error("driver_set_status:", error.message);
     redirect("/driver?failed=1");
   }
+  after(() => sendStatusEmail(bookingId));
   revalidatePath("/driver");
   redirect("/driver");
 }
