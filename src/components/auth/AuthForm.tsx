@@ -13,6 +13,15 @@ const FIELDS = {
   new_password: { label: "New password", type: "password", autoComplete: "new-password" },
 };
 
+// A hint only. The one hard rule is 8 characters.
+function strengthOf(password: string) {
+  if (password.length < 8) return { text: "At least 8 characters.", colour: "text-zinc-500" };
+  const kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((r) => r.test(password)).length;
+  if (password.length >= 12 && kinds >= 2) return { text: "Strong password.", colour: "text-green-700" };
+  if (kinds >= 3) return { text: "Good password.", colour: "text-green-700" };
+  return { text: "Could be stronger. Try a longer password.", colour: "text-amber-700" };
+}
+
 export function AuthForm({
   action,
   fields,
@@ -26,6 +35,10 @@ export function AuthForm({
 }) {
   const [state, formAction, pending] = useActionState(action, {});
   const [show, setShow] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const mismatch = confirm !== "" && confirm !== newPassword;
+  const strength = strengthOf(newPassword);
 
   // Submitting this way stops React from clearing the fields after an error.
   function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -56,6 +69,8 @@ export function AuthForm({
                 minLength={isNew ? 8 : undefined}
                 aria-describedby={isNew ? `${key}-hint` : undefined}
                 required
+                value={isNew ? newPassword : undefined}
+                onChange={isNew ? (e) => setNewPassword(e.target.value) : undefined}
               />
               {isPassword && (
                 <button
@@ -69,9 +84,27 @@ export function AuthForm({
               )}
             </div>
             {isNew && (
-              <p id={`${key}-hint`} className="mt-2 text-zinc-500">
-                At least 8 characters.
-              </p>
+              <>
+                <p id={`${key}-hint`} aria-live="polite" className={`mt-2 ${strength.colour}`}>
+                  {strength.text}
+                </p>
+                <label htmlFor="confirm" className="mt-5 block">Confirm password</label>
+                <input
+                  id="confirm"
+                  type={show ? "text" : "password"}
+                  autoComplete="new-password"
+                  required
+                  value={confirm}
+                  onChange={(e) => setConfirm(e.target.value)}
+                  ref={(el) => el?.setCustomValidity(mismatch ? "The passwords don’t match." : "")}
+                  aria-invalid={mismatch}
+                  aria-describedby="confirm-status"
+                  className={`contact-input ${mismatch ? "!border-red-700" : ""}`}
+                />
+                <p id="confirm-status" aria-live="polite" className={`mt-2 ${mismatch ? "text-red-700" : "text-green-700"}`}>
+                  {mismatch ? "The passwords don’t match." : confirm ? "Passwords match." : ""}
+                </p>
+              </>
             )}
           </div>
         );
