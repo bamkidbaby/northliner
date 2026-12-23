@@ -51,7 +51,7 @@ export function AuthForm({
     <form action={formAction} onSubmit={onSubmit} className="mt-8 space-y-5">
       {next && <input type="hidden" name="next" value={next} />}
       {fields.map((key) => {
-        if (key === "phone") return <PhoneField key={key} />;
+        if (key === "phone") return <PhoneField key={key} inputClassName="contact-input !p-4 !text-base" />;
         const { label, type, autoComplete } = FIELDS[key];
         const name = key === "new_password" ? "password" : key;
         const isPassword = type === "password";
@@ -101,7 +101,7 @@ export function AuthForm({
                   ref={(el) => el?.setCustomValidity(mismatch ? "The passwords don’t match." : "")}
                   aria-invalid={mismatch}
                   aria-describedby="confirm-status"
-                  className={`contact-input ${mismatch ? "!border-red-700" : ""}`}
+                  className={`contact-input !p-4 !text-base ${mismatch ? "!border-red-700" : ""}`}
                 />
                 <p id="confirm-status" aria-live="polite" className={`mt-2 ${mismatch ? "text-red-700" : "text-green-700"}`}>
                   {mismatch ? "The passwords don’t match." : confirm ? "Passwords match." : ""}

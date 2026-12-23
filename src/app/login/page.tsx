@@ -20,13 +20,13 @@ export default async function LoginPage({
   const creating = mode === "signup";
 
   const tab = (active: boolean) =>
-    `border-b-2 pb-4 font-semibold ${active ? "border-black text-black" : "border-zinc-200 text-zinc-500"}`;
+    `pb-4 font-semibold transition-colors ${active ? "text-black" : "text-zinc-500 hover:text-black"}`;
 
   return (
-    <div className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
+    <div className="grid min-h-screen lg:h-dvh lg:grid-cols-[1.1fr_1fr] lg:overflow-hidden">
       <BrandPanel />
 
-      <div className="flex flex-col px-6 py-8 sm:px-10 lg:px-11 lg:py-10">
+      <div className="flex flex-col px-6 py-8 sm:px-10 lg:min-h-0 lg:overflow-y-auto lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden lg:px-11 lg:py-10">
         <div className="flex items-center justify-between gap-4 text-sm">
           <p className="display-text tracking-[0.2em]">NORTHLINE</p>
           <Link href="/" className="flex items-center gap-2 text-zinc-600">
@@ -34,15 +34,22 @@ export default async function LoginPage({
           </Link>
         </div>
 
-        <div className="mx-auto flex w-full max-w-[28rem] flex-1 flex-col justify-center py-10">
+        <div className="mx-auto my-auto flex w-full max-w-[28rem] flex-col py-10">
           <p className="eyebrow text-zinc-500">Account access</p>
           <h1 className="display-text mt-4 text-5xl leading-[0.9] tracking-[-0.06em] sm:text-6xl">
             Access your journeys.
           </h1>
-          <nav aria-label="Account" className="mt-10 grid grid-cols-2 text-sm">
+          <nav aria-label="Account" className="relative mt-10 grid grid-cols-2 border-b border-zinc-200 text-sm">
             <Link href="/login" aria-current={creating ? undefined : "page"} className={tab(!creating)}>Sign in</Link>
             <Link href="/login?mode=signup" aria-current={creating ? "page" : undefined} className={`text-right ${tab(creating)}`}>Create account</Link>
+            {/* One underline that slides between the two tabs. */}
+            <span aria-hidden className={`absolute -bottom-px left-0 h-0.5 w-1/2 bg-black transition-transform duration-500 ease-out motion-reduce:transition-none ${creating ? "translate-x-full" : ""}`} />
           </nav>
+          {/* A new key replays the slide-in each time the tab changes. */}
+          <div
+            key={creating ? "signup" : "signin"}
+            className={`flex flex-col transition duration-500 ease-out motion-reduce:transition-none starting:opacity-0 ${creating ? "starting:translate-x-8" : "starting:-translate-x-8"}`}
+          >
           {link === "failed" && (
             <p role="alert" className="mt-4 text-sm text-red-700">
               That link couldn’t sign you in. Try again, or request a new link and open it in this browser.
@@ -65,6 +72,7 @@ export default async function LoginPage({
               Forgot password?
             </Link>
           )}
+          </div>
         </div>
       </div>
     </div>
