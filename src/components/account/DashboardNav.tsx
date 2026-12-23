@@ -4,8 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const LINKS = {
-  client: [["/account", "Overview"], ["/account/bookings", "My bookings"], ["/account/track", "Track journey"], ["/account/profile", "Profile"], ["/account/support", "Support"]],
-  driver: [["/driver", "Overview"], ["/driver/trips", "My trips"], ["/driver/history", "History"], ["/driver/profile", "Profile"]],
+  client: [["/account", "Overview"], ["/account/bookings", "My bookings"], ["/account/track", "Track journey"], ["/account/places", "Places"], ["/account/insights", "Insights"], ["/account/profile", "Profile"], ["/account/support", "Support"]],
+  driver: [["/driver", "Overview"], ["/driver/trips", "My trips"], ["/driver/history", "History"], ["/driver/profile", "Profile"], ["/driver/support", "Support"]],
 };
 
 export function DashboardNav({ role }: { role: keyof typeof LINKS }) {
