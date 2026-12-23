@@ -3,6 +3,7 @@ import { ArrowUpRight } from "lucide-react";
 import { navigation } from "@/lib/data";
 import { getContact } from "@/lib/queries";
 import { getCurrentUser, getRole, homePathFor } from "@/lib/auth/roles";
+import { signOut } from "@/app/login/actions";
 
 export async function Footer() {
   const [contact, user] = await Promise.all([getContact(), getCurrentUser()]);
@@ -10,11 +11,7 @@ export async function Footer() {
   let account = { label: "Sign in", href: "/login" };
   if (user) {
     const role = await getRole(user.id);
-    const label = {
-      admin: "Dashboard",
-      driver: "My trips",
-      client: "My account",
-    }[role];
+    const label = { admin: "Dashboard", driver: "My trips", client: "My account" }[role];
     account = { label, href: homePathFor(role) };
   }
   return (
@@ -53,6 +50,11 @@ export async function Footer() {
               >
                 {account.label}
               </Link>
+              {user && (
+                <form action={signOut}>
+                  <button className="text-sm text-zinc-300 hover:text-white">Sign out</button>
+                </form>
+              )}
             </div>
           </div>
           <div>

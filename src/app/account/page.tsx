@@ -1,10 +1,17 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { SignOutButton } from "@/components/auth/SignOutButton";
+import { DashboardHeader } from "@/components/account/DashboardHeader";
 import { getCurrentUser, getRole, homePathFor } from "@/lib/auth/roles";
+import { normalisePhone } from "@/lib/phone";
+import { getContact } from "@/lib/queries";
 import { createSessionClient } from "@/lib/supabase-server";
+import { ProfileForm } from "./ProfileForm";
 
 export const metadata = { title: "My account", robots: { index: false } };
+
+const label = (s: string) => s.replace("_", " ");
+const day = (iso: string) =>
+  new Intl.DateTimeFormat("en-NG", { timeZone: "Africa/Lagos", dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
 
 export default async function AccountPage() {
   const user = await getCurrentUser();
@@ -13,38 +20,88 @@ export default async function AccountPage() {
   if (role !== "client") redirect(homePathFor(role));
 
   const supabase = await createSessionClient();
-  // Picks up bookings made with this email since the last sign-in.
   await supabase.rpc("claim_guest_bookings");
-  const { data: bookings, error } = await supabase
-    .from("bookings")
-    .select("id, reference, travel_date, pickup, destination, status")
-    .eq("customer_id", user.id)
-    .order("travel_date", { ascending: false });
+  const [{ data, error }, profile, contact] = await Promise.all([
+    supabase
+      .from("bookings")
+      .select("id, reference, travel_date, travel_time, pickup, destination, passengers, vehicle, status, booking_status_events(status, created_at)")
+      .eq("customer_id", user.id)
+      .order("travel_date", { ascending: false }),
+    supabase.from("profiles").select("full_name, phone").eq("id", user.id).maybeSingle(),
+    getContact(),
+  ]);
+
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" }).format(new Date());
+  const all = data ?? [];
+  const upcoming = all
+    .filter((b) => b.travel_date >= today && !["completed", "cancelled"].includes(b.status))
+    .reverse();
+  const past = all.filter((b) => !upcoming.includes(b));
+  const whatsapp = contact.phoneHref.replace(/\D/g, "");
+
+  const card = (b: (typeof all)[number]) => (
+    <li key={b.id} className="border border-zinc-200 p-5 text-sm">
+      <div className="flex justify-between gap-3">
+        <span className="font-semibold">{b.travel_date}, {b.travel_time.slice(0, 5)}</span>
+        <span className="capitalize">{label(b.status)}</span>
+      </div>
+      <p className="mt-3 text-base">{b.pickup} to {b.destination}</p>
+      <p className="mt-1 text-zinc-500">{b.reference} · {b.vehicle} · {b.passengers} passenger(s)</p>
+      <details className="mt-3">
+        <summary className="cursor-pointer underline">Status history</summary>
+        <ul className="mt-2 space-y-1">
+          {[...b.booking_status_events]
+            .sort((x, y) => x.created_at.localeCompare(y.created_at))
+            .map((e) => (
+              <li key={e.created_at} className="capitalize">{label(e.status)}: {day(e.created_at)}</li>
+            ))}
+        </ul>
+      </details>
+      <div className="mt-4 flex flex-wrap gap-4 font-semibold underline">
+        <Link href={`/booking?${new URLSearchParams({ from: b.pickup, to: b.destination, passengers: String(b.passengers) })}`}>
+          Book again
+        </Link>
+        <a
+          href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(`Hello Northline, I need help with booking ${b.reference}.`)}`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Change, cancel or get help
+        </a>
+      </div>
+    </li>
+  );
 
   return (
-    <div className="page-shell py-16">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="display-text text-4xl sm:text-5xl">My account</h1>
-        <SignOutButton />
-      </div>
+    <div className="mx-auto w-full max-w-3xl px-5 py-12">
+      <DashboardHeader title={`Hello${profile.data?.full_name ? `, ${profile.data.full_name.split(" ")[0]}` : ""}`} email={user.email} />
+      <dl className="mt-8 grid grid-cols-3 gap-px border border-zinc-200 bg-zinc-200">
+        {[["Upcoming", upcoming.length], ["Completed", all.filter((b) => b.status === "completed").length], ["All bookings", all.length]].map(([name, count]) => (
+          <div key={name} className="bg-white p-4">
+            <dt className="text-sm text-zinc-500">{name}</dt>
+            <dd className="display-text text-3xl">{count}</dd>
+          </div>
+        ))}
+      </dl>
+      <Link href="/booking" className="mt-4 block bg-black p-4 text-center text-sm font-semibold text-white">Book a journey</Link>
+
+      <h2 className="display-text mt-10 text-2xl">Upcoming journeys</h2>
       {error ? (
-        <p role="alert" className="mt-10 text-red-700">Your bookings couldn’t load. Refresh to try again.</p>
-      ) : !bookings.length ? (
-        <p className="mt-10">
-          No bookings yet. <Link href="/booking" className="underline">Book a journey</Link>
-        </p>
+        <p role="alert" className="mt-4 text-red-700">Your bookings couldn’t load. Refresh to try again.</p>
+      ) : upcoming.length ? (
+        <ul className="mt-4 space-y-4">{upcoming.map(card)}</ul>
       ) : (
-        <ul className="mt-10 border-t border-black">
-          {bookings.map((b) => (
-            <li key={b.id} className="grid gap-2 border-b border-zinc-200 py-5 text-sm md:grid-cols-[9rem_8rem_1fr_7rem]">
-              <span className="font-semibold">{b.reference}</span>
-              <span>{b.travel_date}</span>
-              <span>{b.pickup} to {b.destination}</span>
-              <span className="capitalize">{String(b.status).replace("_", " ")}</span>
-            </li>
-          ))}
-        </ul>
+        <p className="mt-4">Nothing coming up.</p>
       )}
+      {past.length > 0 && (
+        <>
+          <h2 className="display-text mt-10 text-2xl">History</h2>
+          <ul className="mt-4 space-y-4">{past.map(card)}</ul>
+        </>
+      )}
+
+      <h2 className="display-text mt-10 text-2xl">My details</h2>
+      <ProfileForm name={profile.data?.full_name ?? ""} phone={normalisePhone(profile.data?.phone ?? "") ?? ""} />
     </div>
   );
 }

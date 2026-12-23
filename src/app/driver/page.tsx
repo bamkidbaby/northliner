@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { MessageCircle, Navigation, Phone } from "lucide-react";
-import { SignOutButton } from "@/components/auth/SignOutButton";
+import { DashboardHeader } from "@/components/account/DashboardHeader";
 import { getCurrentUser, getRole, homePathFor } from "@/lib/auth/roles";
 import { createSessionClient } from "@/lib/supabase-server";
 import { setTripStatus } from "./actions";
@@ -105,13 +105,25 @@ export default async function DriverPage({
   const trips = (result.data ?? []) as Trip[];
   const open = trips.filter((t) => t.booking.status in NEXT);
   const done = trips.filter((t) => t.booking.status === "completed");
+  const dateOf = (value: Date) =>
+    new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" }).format(value);
+  const now = dateOf(new Date());
+  const today = open.filter((t) => dateOf(new Date(t.starts_at)) <= now);
+  const later = open.filter((t) => !today.includes(t));
 
   return (
     <div className="mx-auto w-full max-w-xl px-5 py-10">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="display-text text-4xl">My trips</h1>
-        <SignOutButton />
-      </div>
+      <DashboardHeader title="My trips" email={user.email} />
+      <dl className="mt-6 grid grid-cols-3 gap-px border border-zinc-200 bg-zinc-200">
+        {[["Today", today.length], ["Upcoming", later.length], ["Completed", done.length]].map(([name, count]) => (
+          <div key={name} className="bg-white p-4">
+            <dt className="text-sm text-zinc-500">{name}</dt>
+            <dd className="display-text text-3xl">{count}</dd>
+          </div>
+        ))}
+      </dl>
+      {/* A plain link reloads the list with the latest assignments. */}
+      <a href="/driver" className="mt-4 block border border-black p-4 text-center text-sm font-semibold">Refresh trips</a>
       {failed && <p role="alert" className="mt-6 text-red-700">The status wasn’t updated. Refresh and try again.</p>}
 
       {result.error || record.error ? (
@@ -121,7 +133,16 @@ export default async function DriverPage({
       ) : !open.length ? (
         <p className="mt-8">No upcoming trips.</p>
       ) : (
-        <ul className="mt-8 space-y-4">{open.map((t) => <TripCard key={t.assignment_id} trip={t} />)}</ul>
+        [["Today", today], ["Upcoming", later]].map(([title, list]) =>
+          (list as Trip[]).length ? (
+            <section key={title as string}>
+              <h2 className="display-text mt-8 text-2xl">{title as string}</h2>
+              <ul className="mt-4 space-y-4">
+                {(list as Trip[]).map((t) => <TripCard key={t.assignment_id} trip={t} />)}
+              </ul>
+            </section>
+          ) : null,
+        )
       )}
 
       {done.length > 0 && (
